@@ -1,0 +1,252 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* =========================================================================
+   PUNTO CERO ONE · DESIGN TOKENS
+   Ecosystem palette + typography anchor.
+   ========================================================================= */
+:root {
+    /* Brand */
+    --pc-navy: #0B1F3A;
+    --pc-navy-deep: #0A0F1C;
+    --pc-emerald: #00C896;
+    --pc-gold: #D4AF37;
+
+    /* Cosmic ring gradient (from official logo) */
+    --pc-cosmic-1: #3B82F6;
+    --pc-cosmic-2: #8B5CF6;
+    --pc-cosmic-3: #EC4899;
+    --pc-cosmic: linear-gradient(90deg, var(--pc-cosmic-1), var(--pc-cosmic-2), var(--pc-cosmic-3));
+
+    /* Surfaces */
+    --pc-bg-light: #F4F6FB;
+    --pc-surface: #FFFFFF;
+    --pc-border: rgba(11,31,58,0.06);
+    --pc-text: #0B1F3A;
+    --pc-text-muted: rgba(11,31,58,0.65);
+
+    /* Radii + shadows */
+    --pc-radius-sm: 10px;
+    --pc-radius: 16px;
+    --pc-radius-lg: 24px;
+    --pc-shadow-card: 0 4px 20px rgba(11,31,58,0.04);
+    --pc-shadow-hover: 0 12px 40px rgba(11,31,58,0.08);
+}
+
+/* =========================================================================
+   RESPONSIVE FOUNDATIONS · Prevent any horizontal overflow across the app
+   ========================================================================= */
+html, body {
+    max-width: 100%;
+    overflow-x: clip;
+}
+
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+/* Media never overflows its container */
+img, video, svg, canvas, iframe {
+    max-width: 100%;
+    height: auto;
+}
+
+/* Prevent flex/grid children from forcing their parent to expand */
+main, section, article, header, footer, nav {
+    min-width: 0;
+}
+
+/* -------------------------------------------------------------------------
+   TABLET & MOBILE — universal fluidity for the many inline-styled grids
+   used across HomePage / ExecutiveSummary / PitchDeck / CapitalStrategy.
+   The inline styles use grid-template-columns of "1fr 1fr" / "1.1fr 1fr" /
+   "1fr 1fr 1fr" / "1.15fr 1fr" — collapse them to single column below 768px.
+   ------------------------------------------------------------------------- */
+@media (max-width: 768px) {
+    /* Collapse any 2-3 column inline grid to a single column */
+    [style*="gridTemplateColumns"][style*="1fr 1fr"],
+    [style*="grid-template-columns"][style*="1fr 1fr"],
+    [style*="grid-template-columns: 1fr 1fr"],
+    [style*="grid-template-columns: 1.1fr"],
+    [style*="grid-template-columns: 1.15fr"],
+    [style*="grid-template-columns: 1.2fr"],
+    [style*="grid-template-columns: 2fr"],
+    /* Collapse minmax() grids whose min is bigger than the viewport */
+    [style*="minmax(320px"],
+    [style*="minmax(340px"],
+    [style*="minmax(360px"],
+    [style*="minmax(380px"],
+    [style*="minmax(400px"],
+    [style*="minmax(420px"],
+    [style*="minmax(440px"],
+    [style*="minmax(500px"] {
+        grid-template-columns: 1fr !important;
+        gap: 1.25rem !important;
+    }
+    /* Ensure oversized section paddings shrink on mobile */
+    section {
+        padding-left: 1.25rem !important;
+        padding-right: 1.25rem !important;
+    }
+    /* Clamp big fixed widths from inline styles that break mobile */
+    [style*="max-width: 1400px"],
+    [style*="maxWidth: '1400px'"] { max-width: 100% !important; }
+}
+
+/* On very small phones also collapse 300px minmax grids and shrink further */
+@media (max-width: 480px) {
+    section {
+        padding-left: 1rem !important;
+        padding-right: 1rem !important;
+    }
+    [style*="minmax(280px"],
+    [style*="minmax(300px"] {
+        grid-template-columns: 1fr !important;
+        gap: 1rem !important;
+    }
+    /* Fluid headings — cap oversized clamp() heroes that ignore container */
+    h1 { max-width: 100% !important; word-break: break-word; }
+    /* Reduce huge inline paddings that break tiny screens */
+    [style*="padding: 8rem"],
+    [style*="padding: 9rem"],
+    [style*="padding: 10rem"] { padding: 4rem 1rem !important; }
+}
+
+/* -------------------------------------------------------------------------
+   Utility classes to opt-in to responsive behavior from component code
+   ------------------------------------------------------------------------- */
+.responsive-stack {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.responsive-hide-mobile {
+    display: initial;
+}
+@media (max-width: 768px) {
+    .responsive-hide-mobile { display: none !important; }
+}
+
+/* Custom cursor is a desktop nicety — disable on touch devices to avoid
+   pointer-events interfering with mobile taps */
+@media (hover: none) and (pointer: coarse) {
+    .custom-cursor,
+    [data-custom-cursor] {
+        display: none !important;
+    }
+    body { cursor: auto !important; }
+}
+
+body {
+    margin: 0;
+    font-family:
+        -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen",
+        "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue",
+        sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+code {
+    font-family:
+        source-code-pro, Menlo, Monaco, Consolas, "Courier New", monospace;
+}
+
+@layer base {
+    :root {
+        --background: 0 0% 100%;
+        --foreground: 0 0% 3.9%;
+        --card: 0 0% 100%;
+        --card-foreground: 0 0% 3.9%;
+        --popover: 0 0% 100%;
+        --popover-foreground: 0 0% 3.9%;
+        --primary: 0 0% 9%;
+        --primary-foreground: 0 0% 98%;
+        --secondary: 0 0% 96.1%;
+        --secondary-foreground: 0 0% 9%;
+        --muted: 0 0% 96.1%;
+        --muted-foreground: 0 0% 45.1%;
+        --accent: 0 0% 96.1%;
+        --accent-foreground: 0 0% 9%;
+        --destructive: 0 84.2% 60.2%;
+        --destructive-foreground: 0 0% 98%;
+        --border: 0 0% 89.8%;
+        --input: 0 0% 89.8%;
+        --ring: 0 0% 3.9%;
+        --chart-1: 12 76% 61%;
+        --chart-2: 173 58% 39%;
+        --chart-3: 197 37% 24%;
+        --chart-4: 43 74% 66%;
+        --chart-5: 27 87% 67%;
+        --radius: 0.5rem;
+    }
+    .dark {
+        --background: 0 0% 3.9%;
+        --foreground: 0 0% 98%;
+        --card: 0 0% 3.9%;
+        --card-foreground: 0 0% 98%;
+        --popover: 0 0% 3.9%;
+        --popover-foreground: 0 0% 98%;
+        --primary: 0 0% 98%;
+        --primary-foreground: 0 0% 9%;
+        --secondary: 0 0% 14.9%;
+        --secondary-foreground: 0 0% 98%;
+        --muted: 0 0% 14.9%;
+        --muted-foreground: 0 0% 63.9%;
+        --accent: 0 0% 14.9%;
+        --accent-foreground: 0 0% 98%;
+        --destructive: 0 62.8% 30.6%;
+        --destructive-foreground: 0 0% 98%;
+        --border: 0 0% 14.9%;
+        --input: 0 0% 14.9%;
+        --ring: 0 0% 83.1%;
+        --chart-1: 220 70% 50%;
+        --chart-2: 160 60% 45%;
+        --chart-3: 30 80% 55%;
+        --chart-4: 280 65% 60%;
+        --chart-5: 340 75% 55%;
+    }
+}
+
+@layer base {
+    * {
+        @apply border-border;
+    }
+    body {
+        @apply bg-background text-foreground;
+    }
+}
+
+@layer base {
+    [data-debug-wrapper="true"] {
+        display: contents !important;
+    }
+
+    [data-debug-wrapper="true"] > * {
+        margin-left: inherit;
+        margin-right: inherit;
+        margin-top: inherit;
+        margin-bottom: inherit;
+        padding-left: inherit;
+        padding-right: inherit;
+        padding-top: inherit;
+        padding-bottom: inherit;
+        column-gap: inherit;
+        row-gap: inherit;
+        gap: inherit;
+        border-left-width: inherit;
+        border-right-width: inherit;
+        border-top-width: inherit;
+        border-bottom-width: inherit;
+        border-left-style: inherit;
+        border-right-style: inherit;
+        border-top-style: inherit;
+        border-bottom-style: inherit;
+        border-left-color: inherit;
+        border-right-color: inherit;
+        border-top-color: inherit;
+        border-bottom-color: inherit;
+    }
+}
