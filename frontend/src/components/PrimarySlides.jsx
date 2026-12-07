@@ -155,13 +155,13 @@ const Slide1Community = () => (
     }} />
     <SlideGrid>
       <div>
-        <Eyebrow color="#00C896">PUERTA DE ENTRADA</Eyebrow>
-        <Title>Punto Cero One es la <span style={{ fontWeight: 700 }}>comunidad</span> y la<br />
+        <Eyebrow color="#00C896">TODO EMPIEZA AQUÍ</Eyebrow>
+        <Title>Una <span style={{ fontWeight: 700 }}>comunidad</span>. Un ecosistema.<br />
           <span style={{
             background: 'linear-gradient(90deg, #3B82F6, #8B5CF6, #EC4899)',
             WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text',
             fontWeight: 700,
-          }}>puerta de entrada a Punto Cero System.</span>
+          }}>Todo empieza aquí.</span>
         </Title>
         <Lead>
           Aquí descubres profesionales, oportunidades y contenido, y a la vez entiendes cómo acceder a
