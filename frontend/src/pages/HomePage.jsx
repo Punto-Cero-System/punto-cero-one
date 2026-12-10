@@ -10,6 +10,22 @@ import WorkspaceDndProvider from '../components/community/workspace/WorkspaceDnd
 import SlideCarousel from '../components/SlideCarousel';
 import { PRIMARY_SLIDES } from '../components/PrimarySlides';
 import { useCommunityAuth } from '../contexts/CommunityAuthContext';
+import OnboardingStepper from '../components/OnboardingStepper';
+
+const HOME_ONBOARDING_KEY = 'pc_onboarding_responses_v1';
+
+const getOnboardingResponses = () => {
+  try {
+    const stored = sessionStorage.getItem(HOME_ONBOARDING_KEY);
+    return stored ? JSON.parse(stored) : {};
+  } catch { return {}; }
+};
+
+const saveOnboardingResponses = (responses) => {
+  try {
+    sessionStorage.setItem(HOME_ONBOARDING_KEY, JSON.stringify(responses));
+  } catch { /* ignore */ }
+};
 
 /**
  * HomePage — the entry point of Punto Cero One.
@@ -40,11 +56,27 @@ import { useCommunityAuth } from '../contexts/CommunityAuthContext';
  * The sliders, the widget registry, the drag-and-drop provider and the mobile
  * drawer are all reused as-is.
  */
+const HOME_ONBOARDING_KEY = 'pc_onboarding_responses_v1';
+
+const getOnboardingResponses = () => {
+  try {
+    const stored = sessionStorage.getItem(HOME_ONBOARDING_KEY);
+    return stored ? JSON.parse(stored) : {};
+  } catch { return {}; }
+};
+
+const saveOnboardingResponses = (responses) => {
+  try {
+    sessionStorage.setItem(HOME_ONBOARDING_KEY, JSON.stringify(responses));
+  } catch { /* ignore */ }
+};
+
 const HomePage = () => {
   const { user } = useCommunityAuth();
   const [editing, setEditing] = useState(false);
-
+  const onboarding = getOnboardingResponses();
   const isAuthed = !!user && typeof user === 'object';
+  const onboardingComplete = !!onboarding.area && !!onboarding.interests && !!onboarding.objective;
 
   return (
     <>
@@ -76,10 +108,10 @@ const HomePage = () => {
                 PUNTO CERO SYSTEM
               </div>
               <div style={{ fontSize: 'clamp(1.1rem, 2vw, 1.6rem)', fontWeight: 800, color: '#0B1F3A', lineHeight: 1.3 }}>
-                Punto Cero One es la puerta de entrada al ecosistema: comunidad, soluciones verticales y acceso a los espacios del sistema.
+                Punto Cero One: profesionales latinos descubriendo, conectando y creciendo juntos.
               </div>
               <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
-                <a href="/capital" style={{ textDecoration: 'none', background: '#0B1F3A', color: '#FFFFFF', borderRadius: 999, padding: '0.7rem 1rem', fontWeight: 700, fontSize: '0.8rem' }}>Explorar soluciones</a>
+                <a href="/comunidad" style={{ textDecoration: 'none', background: '#0B1F3A', color: '#FFFFFF', borderRadius: 999, padding: '0.7rem 1rem', fontWeight: 700, fontSize: '0.8rem' }}>Únete a la comunidad</a>
                 <a href="https://www.puntocerolegal.com" style={{ textDecoration: 'none', background: '#FFFFFF', color: '#0B1F3A', border: '1px solid rgba(11,31,58,0.12)', borderRadius: 999, padding: '0.7rem 1rem', fontWeight: 700, fontSize: '0.8rem' }}>Conocer Punto Cero Legal</a>
               </div>
             </div>

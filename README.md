@@ -59,6 +59,23 @@ cp .env.example .env   # completar REACT_APP_BACKEND_URL y REACT_APP_AUTH_BACKEN
 npm start              # craco start
 ```
 
+### Publicación web
+
+La SPA está preparada para Vercel desde `frontend/`:
+
+- Directorio raíz: `frontend`
+- Build: `npm run build`
+- Directorio de salida: `build`
+- `vercel.json` reescribe las rutas del cliente a `index.html`.
+
+Configura en el proveedor, para cada ambiente:
+
+- `REACT_APP_BACKEND_URL`: URL HTTPS de la API de Punto Cero One.
+- `REACT_APP_AUTH_BACKEND_URL`: URL HTTPS para autenticación (puede ser la API anterior).
+- `REACT_APP_WORKSPACE_API`: URL HTTPS del servicio workspace, si está disponible; no uses localhost en producción.
+
+Estas variables se incorporan al bundle del navegador y no deben contener secretos. No publicar hasta tener una API One operativa con MongoDB y configurar sus secretos en el proveedor. El dominio `www.puntocerosystem.com` actualmente sirve Punto Cero System y no debe reasignarse a One sin una decisión explícita.
+
 ## Pruebas
 
 ```bash
