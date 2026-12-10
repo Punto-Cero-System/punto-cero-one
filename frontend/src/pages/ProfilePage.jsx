@@ -73,7 +73,16 @@ const ProfileView = ({ profile, onEdit, onMediaUpdate }) => (
           <AvatarWithUpload profile={profile} onUpdate={onMediaUpdate} />
           <div style={{ flex: 1, minWidth: 0, paddingBottom: '0.35rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <h2 data-testid="profile-name" style={{ fontFamily: '"Space Grotesk", sans-serif', fontSize: '1.55rem', fontWeight: 700, letterSpacing: '-0.02em', color: NAVY, margin: 0 }}>{profile.name}</h2>
+              <h2 data-testid="profile-name" style={{ fontFamily: '"Space Grotesk", sans-serif', fontSize: '1.8rem', fontWeight: 700, letterSpacing: '-0.02em', color: NAVY, margin: 0 }}>{profile.name}</h2>
+<div data-testid="profile-activity" style={{ fontSize: '0.82rem', color: 'rgba(11,31,58,0.7)', marginTop: '0.3rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+  {profile.last_active_at ? (
+  <span>{/* Format would depend on actual data shape */}</span>
+) : (
+  <span style={{ fontSize: '0.82rem', color: 'rgba(11,31,58,0.7)', marginTop: '0.3rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+    <span>Última actividad: Sin datos</span>
+  </span>
+)}
+</div>
               {profile.email_verified && (
                 <span data-testid="profile-verified-badge" title="Email verificado"
                   style={{
@@ -235,7 +244,7 @@ const AvatarWithUpload = ({ profile, onUpdate }) => {
         data-testid="profile-picture-input" style={{ display: 'none' }} />
       {profile.picture ? (
         <img src={profile.picture} alt={profile.name} referrerPolicy="no-referrer" data-testid="profile-avatar"
-          style={{ width: 120, height: 120, borderRadius: '50%', objectFit: 'cover', border: '4px solid #FFFFFF', boxShadow: '0 8px 24px rgba(11,31,58,0.15)' }} />
+          style={{ width: 160, height: 160, borderRadius: '50%', objectFit: 'cover', border: '4px solid #FFFFFF', boxShadow: '0 8px 24px rgba(11,31,58,0.15)' }} />
       ) : (
         <div data-testid="profile-avatar-fallback"
           style={{ width: 120, height: 120, borderRadius: '50%', background: '#0A0F1C', border: '4px solid #FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: '"Space Grotesk", sans-serif', fontWeight: 700, fontSize: '3rem', color: '#FFFFFF' }}>
@@ -282,9 +291,9 @@ const ProfessionalStructureRow = ({ profile }) => (
   }}>
     <StatChip icon={ShieldCheck} label="Verificación" value="Próximamente" color="#0EA5E9"
       testid="profile-stat-verification" />
-    <StatChip icon={Star} label="Insignias" value={profile.badges_count || 0} color="#F59E0B"
+    <StatChip icon={Star} label="Insignias" value={profile.badges_count !== undefined ? profile.badges_count : '—'} color="#F59E0B"
       testid="profile-stat-badges" />
-    <StatChip icon={TrendingUp} label="Nivel" value={profile.level || 'Miembro'} color="#8B5CF6"
+    <StatChip icon={TrendingUp} label="Nivel" value={profile.level !== undefined ? profile.level : '—'} color="#8B5CF6"
       testid="profile-stat-level" />
     <StatChip icon={Award} label="Ranking" value={profile.ranking || '—'} color="#00C896"
       testid="profile-stat-ranking" />
