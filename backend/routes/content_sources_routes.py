@@ -318,6 +318,14 @@ async def _pool_user_posts(db, *, limit: int, skip: int = 0,
         # Also skip posts from the automated e2e community accounts.
         if (author.get("email") or "").endswith(".test-e2e.com"):
             continue
+        # Mismo estado del lector que /api/feed/posts (reacción y guardado).
+        my_reaction, my_saved = None, False
+        if viewer:
+            rct = await db.post_reactions.find_one(
+                {"post_id": p["id"], "user_id": viewer["id"]}, {"_id": 0, "kind": 1})
+            my_reaction = rct.get("kind") if rct else None
+            my_saved = bool(await db.post_saves.find_one(
+                {"post_id": p["id"], "user_id": viewer["id"]}, {"_id": 0, "post_id": 1}))
         out.append({
             "id": p["id"],
             "kind": "user_post",
@@ -336,6 +344,11 @@ async def _pool_user_posts(db, *, limit: int, skip: int = 0,
                     "hashtags": p.get("hashtags") or [],
                     "image_url": p.get("image_url"),
                     "counts": p.get("counts") or {},
+                    "created_at": p.get("created_at"),
+                    "updated_at": p.get("updated_at") or p.get("created_at"),
+                    "edited_at": p.get("edited_at"),
+                    "my_reaction": my_reaction,
+                    "my_saved": my_saved,
                 },
                 "author": {
                     "id": author.get("id"),

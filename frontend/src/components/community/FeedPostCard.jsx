@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Heart, MessageCircle, Share2, Bookmark, Send, MoreHorizontal, Lightbulb, Trophy, HandHeart, HelpCircle, Info, Copy, Flag, UserPlus, UserCheck, Pencil, Trash2 } from 'lucide-react';
 import PresenceDot from './PresenceDot';
 import UserHoverCard from './UserHoverCard';
@@ -244,10 +244,10 @@ const FeedPostCard = ({ post: initial, onDelete }) => {
             </span>
           ) : (
             <UserHoverCard userId={post.author.id} fallback={post.author}>
-              <span data-testid={`feed-post-author-${post.id}`} className="pc-fx-author"
-                style={{ fontWeight: 700, fontSize: '0.92rem', color: NAVY, cursor: 'default' }}>
+              <Link to={`/u/${post.author.id}`} data-testid={`feed-post-author-${post.id}`} className="pc-fx-author"
+                style={{ fontWeight: 700, fontSize: '0.92rem', color: NAVY, textDecoration: 'none' }}>
                 {post.author.name}
-              </span>
+              </Link>
             </UserHoverCard>
           )}
           <div style={{ fontSize: '0.72rem', color: 'rgba(11,31,58,0.55)' }}>

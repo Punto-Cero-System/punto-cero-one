@@ -1,50 +1,24 @@
-import React, { useState } from 'react';
+import React from 'react';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import CustomCursor from '../components/CustomCursor';
 
-import CommunityFeedSection from '../components/community/CommunityFeedSection';
-import CommunityLayout from '../components/community/CommunityLayout';
-import LeftSidebar from '../components/community/LeftSidebar';
-import RightWidgets from '../components/community/RightWidgets';
-import ChatDock from '../components/community/chat/ChatDock';
-import { MobileNetworkStrip } from '../components/community/LeftSidebarNetwork';
-import { useCommunityAuth } from '../contexts/CommunityAuthContext';
 import DiscoverySection from '../components/community/DiscoverySection';
-import WorkspacePreview from '../components/community/WorkspacePreview';
-import WorkspaceDndProvider from '../components/community/workspace/WorkspaceDndProvider';
 import SlideCarousel from '../components/SlideCarousel';
 import { PRIMARY_SLIDES } from '../components/PrimarySlides';
-import { useAuth } from '../contexts/AuthContext';
-
-const HOME_ONBOARDING_KEY = 'pc_onboarding_responses_v1';
-
-const getOnboardingResponses = () => {
-  try {
-    const stored = sessionStorage.getItem(HOME_ONBOARDING_KEY);
-    return stored ? JSON.parse(stored) : {};
-  } catch { return {}; }
-};
 
 /**
  * HomePage - the entry point of Punto Cero One.
- * Community home: PrimarySlides (intacto), red profesional en 3 columnas
- * (LeftSidebar · CommunityFeedSection · RightWidgets), DiscoverySection y
- * WorkspacePreview. No route was changed or created.
+ * Introducción al ecosistema: PrimarySlides (intacto) y DiscoverySection.
+ * Mi Espacio vive en /mi-espacio y la red en /comunidad.
  */
 const HomePage = () => {
-  const { user } = useAuth();
-  const { user: communityUser } = useCommunityAuth();
-  const [editing, setEditing] = useState(false);
-  const onboarding = getOnboardingResponses();
-  const isAuthed = !!user && typeof user === 'object';
 
   return (
     <>
       <CustomCursor />
       <Header />
       <main id="top" style={{ paddingTop: '58px', background: '#F4F6FB', minHeight: '100vh' }}>
-        <WorkspaceDndProvider editing={editing}>
           {/* 1 · Identity of the ecosystem */}
           <div className="pc-community-top">
             <SlideCarousel
@@ -78,29 +52,11 @@ const HomePage = () => {
             </div>
           </div>
 
-          {/* 2 · Red profesional: perfil · feed · mensajes e integraciones.
-              Mismos componentes y servicios que /comunidad (una sola fuente). */}
-          <div data-testid="home-network" className="pc-home-network">
-            <CommunityLayout
-              left={<LeftSidebar />}
-              center={<><MobileNetworkStrip user={communityUser} /><CommunityFeedSection embedded /></>}
-              right={<RightWidgets />}
-            />
-          </div>
-
           {/* 3 · Discovery of the ecosystem modules */}
           <DiscoverySection />
 
-          {/* 4 · Mi Espacio (unchanged behaviour, demoted position) */}
-          <WorkspacePreview
-            editing={editing}
-            onToggleEdit={() => setEditing((v) => !v)}
-            isAuthed={isAuthed}
-          />
-        </WorkspaceDndProvider>
       </main>
       <Footer />
-      <ChatDock />
     </>
   );
 };

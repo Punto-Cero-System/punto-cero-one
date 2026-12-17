@@ -41,7 +41,7 @@ const CommunityLayout = ({ top, left, center, right }) => {
             grid-template-columns: 240px minmax(0, 1fr) 300px;
           }
         }
-        @media (max-width: 1200px) {
+        @media (max-width: 1199px) {
           .pc-community-grid {
             grid-template-columns: 220px minmax(0, 1fr);
             gap: 1.15rem;

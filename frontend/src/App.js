@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import Lenis from '@studio-freight/lenis';
 import './App.css';
 import HomePage from './pages/HomePage';
+import MiEspacioPage from './pages/MiEspacioPage';
 import InvestorRequestPage from './pages/InvestorRequestPage';
 import InvestorRoomPreview from './pages/InvestorRoomPreview';
 import InvestorPitchDeckPage from './pages/InvestorPitchDeckPage';
@@ -125,7 +126,7 @@ function AppRouter() {
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
-      <Route path="/mi-espacio" element={<HomePage />} />
+      <Route path="/mi-espacio" element={<MiEspacioPage />} />
       <Route path="/mi-espacio/configuracion" element={<MiEspacioConfigPage />} />
       <Route path="/investor-room" element={<InvestorRoomPreview />} />
       <Route path="/request-access" element={<InvestorRequestPage />} />

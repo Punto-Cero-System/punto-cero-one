@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowUpRight, TrendingUp } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import AppIcon from './AppIcon';
 import {
   MarketsWidget, AIOfTheDayWidget, PollWidget,
@@ -67,12 +67,6 @@ const RightWidgets = () => {
 
       {/* Tendencias — LIVE from /api/feed/trending, falls back to editorial defaults */}
       <LiveTrendingWidget />
-      <Widget title="Tendencias editoriales" icon="ai">
-        <TrendRow n={1} label="#PuntoCeroLegal" meta="Producto LIVE" />
-        <TrendRow n={2} label="#Latam18" meta="Ecosistema regional" />
-        <TrendRow n={3} label="#StartFromZero" meta="Cultura fundadora" />
-        <TrendRow n={4} label="#IAaplicada" meta="Casos reales" />
-      </Widget>
 
       {/* Eventos — real source: /api/events (same API as /eventos) */}
       <Widget title="Próximos eventos" icon="events">
@@ -168,22 +162,6 @@ const Widget = ({ title, icon, children }) => (
       {children}
     </div>
   </div>
-);
-
-const TrendRow = ({ n, label, meta }) => (
-  <a href="#trends" style={{
-    display: 'flex', gap: '0.6rem', padding: '0.35rem 0', textDecoration: 'none', alignItems: 'flex-start',
-  }}>
-    <span style={{ fontSize: '0.68rem', color: 'rgba(11,31,58,0.4)', fontWeight: 700, marginTop: 2 }}>
-      {String(n).padStart(2, '0')}
-    </span>
-    <div>
-      <div style={{ fontSize: '0.83rem', fontWeight: 600, color: NAVY }}>{label}</div>
-      <div style={{ fontSize: '0.66rem', color: 'rgba(11,31,58,0.5)' }}>
-        <TrendingUp size={10} style={{ verticalAlign: -1, marginRight: 3 }} />{meta}
-      </div>
-    </div>
-  </a>
 );
 
 /**

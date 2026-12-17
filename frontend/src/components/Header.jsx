@@ -21,7 +21,7 @@ const GOLD = '#D4AF37';
  * modules as the header / mobile nav (single source of truth — no drift).
  */
 export const NAV_ITEMS = [
-  { key: 'home', label: 'Mi Espacio', to: '/', icon: 'home' },
+  { key: 'home', label: 'Mi Espacio', to: '/mi-espacio', icon: 'home' },
   { key: 'news', label: 'Noticias', to: '/noticias', icon: 'news' },
   { key: 'video', label: 'Videos', to: '/videos', icon: 'video' },
   { key: 'jobs', label: 'Empleos', to: '/empleos', icon: 'jobs' },
@@ -88,24 +88,6 @@ const Header = () => {
 
           {/* Notificaciones — un único botón (NotificationsBell) */}
           <NotificationsBell />
-
-          {/* Capital button */}
-          <Link
-            to="/capital"
-            data-testid="header-capital-btn"
-            className="interactive pc-header-capital"
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: '0.4rem',
-              padding: '0.5rem 0.9rem',
-              background: `linear-gradient(135deg, ${GOLD} 0%, #B8942D 100%)`,
-              color: NAVY, borderRadius: 100,
-              fontSize: '0.78rem', fontWeight: 800, letterSpacing: '0.02em',
-              textDecoration: 'none',
-              boxShadow: '0 0 0 1px rgba(212,175,55,0.25), 0 6px 18px rgba(212,175,55,0.28)',
-            }}
-          >
-            💎 Capital
-          </Link>
 
           {/* Profile / Join */}
           {isAuthed ? (

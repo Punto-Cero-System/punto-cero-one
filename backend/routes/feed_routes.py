@@ -602,7 +602,7 @@ async def delete_post(
     user = await _require_current_user(request, session_token, authorization)
     db = request.app.state.db
     post = await db.posts.find_one({"id": post_id}, {"_id": 0})
-    if not post:
+    if not post or post.get("status") == "removed":
         raise HTTPException(status_code=404, detail="Publicación no encontrada")
     if post["author_id"] != user["id"] and user.get("role") != "admin":
         raise HTTPException(status_code=403, detail="No puedes borrar esta publicación")
@@ -943,7 +943,13 @@ async def register_view(
     # OMEGA CARRIL A3 — el contador de vistas tampoco consultaba `posts`:
     # inflaba `counts.views` de cualquier id, incluido inexistente o no legible.
     # La deduplicación por `session_id` y el `DuplicateKeyError` quedan igual.
-    await _load_visible_post(db, post_id, viewer)
+    post = await _load_visible_post(db, post_id, viewer)
+    # Con sesión: una vista por persona y el autor no suma vistas a lo suyo.
+    if viewer and (
+        (post or {}).get("author_id") == viewer["id"]
+        or await db.post_views.find_one({"post_id": post_id, "user_id": viewer["id"]}, {"_id": 0, "id": 1})
+    ):
+        return {"counted": False}
     try:
         await db.post_views.insert_one({
             "id": new_view_id(),

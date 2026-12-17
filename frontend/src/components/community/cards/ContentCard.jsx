@@ -56,11 +56,12 @@ const shapeAsPost = (item) => {
     link_url: null,
     counts: p.counts || { reactions: 0, comments: 0, shares: 0, saves: 0, views: 0 },
     reactions_by_kind: {},
-    my_reaction: null,
-    my_saved: false,
+    my_reaction: p.my_reaction || null,
+    my_saved: !!p.my_saved,
+    edited_at: p.edited_at || null,
     status: 'published',
-    created_at: item.created_at || new Date().toISOString(),
-    updated_at: item.created_at || new Date().toISOString(),
+    created_at: p.created_at || item.created_at || new Date().toISOString(),
+    updated_at: p.updated_at || item.created_at || new Date().toISOString(),
   };
 };
 

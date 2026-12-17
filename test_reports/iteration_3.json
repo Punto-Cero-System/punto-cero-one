@@ -1,0 +1,47 @@
+{
+  "summary": "Tested Home + Comunidad as one connected professional network against the real services on https://cero-uno-landing--6moathgk.preview.emergentagent.com. No responses were intercepted. Backend: 19/19 pytest cases pass. They cover the Login Universal JWT on the social layer, PATCH of posts (author 200, non-author 403, no session 401, empty 422, missing post 404), DELETE by a non-author (403), comments and replies (a reply to a reply is attached to the root comment; unknown parent_id 404), react/save/share, messaging (a conversation that is not yours 404, invalid Bearer 401) and groups. Frontend checked with Playwright: login at /join shows the real name and follower counts in the left column and an active composer. A post made from Home appears in /comunidad and the reverse also works. Edit, delete (native confirm), comment, reply (indented, kept after reload), react, save and share all work. The follow toggle from the menu shows the toast 'Ahora sigues a …' and the 'siguiendo' counter updates after reload. Ver perfil, the hover card (/u/<id>, message) and 'Enviar mensaje' on the public profile all work. ChatDock was tested with two browser contexts (Ana and Luis): the unread badge, live delivery with the conversation open, and replies all work. The dock is hidden without a session and on /mensajes. Groups: creating one, 'MIS GRUPOS' in the left column, ?grupo=<id> opening the detail, and the error state for an unknown id all work. The sliders are intact (1440x666 and 390x625, exact data-testids, 2 links, opening text, 12 verticals). There is no fixed 'Legal Latam'/'1.2k activos'/etc. text, no horizontal scroll at 390, the mobile strip is visible and there are no React page errors. Main bug: in the default 'Descubrir' tab (mixed-feed) the viewer's reaction, saved state and the 'editado' mark are lost after reload.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/content-sources/mixed-feed", "issue": "user_post items return metadata.post with only id/body/hashtags/image_url/counts. edited_at, my_reaction, my_saved and the post created_at are missing, so the Descubrir tab cannot show the viewer's real state (see frontend issue)."},
+      {"endpoint": "GET /api/access/entitlements", "issue": "Returns 403 {detail:'identity_unresolved'} for Ana (Login Universal member) on every page load, so the console fills with 403 errors. Area is Legal Identity/protected and the error may already exist; flagged only."},
+      {"endpoint": "DELETE /api/feed/posts/{id}", "issue": "Does not check status, so deleting an already-removed post returns {ok:true} instead of 404."},
+      {"endpoint": "POST /api/feed/posts/{id}/view", "issue": "Views go up on every render or reload, including the author's own views (one post showed 12 views after a few reloads by Ana), so the view counter is inflated."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ContentCard.shapeAsPost (Descubrir / IntelligentFeed)", "issue": "Hardcodes my_reaction:null and my_saved:false and drops edited_at. After a reload the default Descubrir tab on Home and /comunidad shows 'Reaccionar'/'Guardar' for posts the user already reacted to or saved, and no '· editado' (feed-post-edited-<id> missing). The 'Últimos' tab shows it correctly. Clicking react again from this state makes the optimistic counter wrong (+1 on a reaction that already exists).", "selector": "[data-testid=feed-post-react-<id>], [data-testid=feed-post-save-<id>], [data-testid=feed-post-edited-<id>]", "priority": "HIGH"},
+      {"component": "CommunityLayout", "issue": "@media (max-width:1200px) hides the right column at exactly 1200px. The brief expects community-right-widgets to be visible at >=1200. Use max-width:1199px.", "selector": "[data-testid=community-right-widgets]", "priority": "LOW"},
+      {"component": "RightWidgets 'Tendencias editoriales'", "issue": "Hardcoded entries (#PuntoCeroLegal 'Producto LIVE', #Latam18, #StartFromZero, #IAaplicada) link to the dead anchor href='#trends'. This goes against 'sin datos fijos / sin enlaces rotos'. The real 'Tendencias' widget (/api/feed/trending) already sits just above it.", "selector": "a[href='#trends']", "priority": "MEDIUM"},
+      {"component": "workspace/QuickLinksWidget (Mi Espacio)", "issue": "'Comunidad' quick link still uses href='#feed', which is broken outside Home. The LeftSidebar 'Accesos rápidos' block is already fixed ('/', '/comunidad').", "selector": "[data-testid=workspace-widget-quick-links] a[href='#feed']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home (logged in)", "issues": ["The 'Únete a la comunidad' CTA banner (Punto Cero System) still shows to a logged-in member.", "The post author's name is a plain span (cursor default) and only opens the hover card. Clicking the name does not go to /u/<id>, unlike LinkedIn.", "Deleting a post uses the browser's native window.confirm instead of an in-app dialog."]},
+      {"screen": "Mobile 390", "issues": ["The chat FAB bottom edge (y=768) touches or overlaps the mobile-bottom-nav top (766) by about 2px; add a little more bottom offset.", "The header clips the notification bell, Capital and user buttons on the right (cut off at 390).", "The 'Mi Espacio' label wraps to two lines in the bottom nav."]},
+      {"screen": "Desktop 1200", "issues": ["Header nav is crowded: the 'Mi Espacio' label wraps and the notification bell overlaps the 'Comunidad' label."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_home_social_integration.py", "/app/test_reports/pytest/home_social.xml"],
+  "action_items": [
+    "Give mixed-feed user_post items the full viewer state (edited_at, my_reaction, my_saved, created_at), or have ContentCard.shapeAsPost use p.my_reaction/p.my_saved/p.edited_at, so Descubrir keeps reaction/save/'editado' after reload.",
+    "Remove or replace the hardcoded 'Tendencias editoriales' widget and its '#trends' links.",
+    "Change the QuickLinksWidget 'Comunidad' link from '#feed' to '/comunidad'.",
+    "In CommunityLayout use max-width:1199px so the right widgets show at 1200px.",
+    "Optional: link the author name to /u/<id>; hide the 'Únete a la comunidad' banner for logged-in users; raise the chat FAB offset above mobile-bottom-nav; stop counting the author's own repeated views."
+  ],
+  "critical_code_review_comments": [
+    "universalSession.js patches only window.fetch. Any axios/XHR call to /api/* will not carry the pcl_token Bearer; every social service must use fetch.",
+    "FeedPostCard.jsx is over 750 lines (card, menu, edit, share in one file); split FeedPostMenu and the share popover into their own modules.",
+    "When group detail is opened with an unknown id, every endpoint (/groups/{id}, /posts, /members) is requested twice: duplicate effect fetches."
+  ],
+  "updated_files": ["/app/backend/tests/test_home_social_integration.py"],
+  "success_rate": {"backend": "100% (19/19)", "frontend": "~92% (1 high-priority bug in the Descubrir state; the rest are minor or design)"},
+  "test_credentials": "ana@puntocero.preview / Prueba-2026!, luis@puntocero.preview / Prueba-2026!, admin@puntocerosystem.com / PuntoCero2026Admin (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "Created and deleted by id: TEST_ posts by Ana and Luis (with their comments), and group grp_f4f76260c8554381 (removed via Mongo by id together with its group_members row). Left in place: 4 TEST_dock_* messages in the real Ana<->Luis conversation (cv_8550c40dee93), now its last_message, because there is no delete endpoint. Also left: an admin<->Luis DM created by test_foreign_conversation_404.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Post cards use data-testid feed-post-<id> (not feed-post-card-). The default tab is Descubrir (/api/content-sources/mixed-feed via ContentCard.shapeAsPost). Use [data-testid=feed-tab-latest] to get /api/feed/posts with the full viewer state. User ids: Ana user_a9cf708ba70e, Luis user_49c4ef9e7f01. Ana<->Luis conversation: cv_8550c40dee93. The ChatDock two-context test works with page.context.browser.new_context(). Run the tests with: REACT_APP_BACKEND_URL=<url> pytest tests/test_home_social_integration.py -p no:xdist -o addopts=''.",
+  "rca of the issue": "Descubrir state loss: IntelligentFeed renders user_post items through ContentCard.shapeAsPost (components/community/cards/ContentCard.jsx lines ~40-65), which builds the post with my_reaction:null and my_saved:false and leaves out edited_at. The mixed-feed backend does not send those fields in metadata.post either. Reproduce: as Ana, react to and save a post, then edit it. Reload '/' (Descubrir tab): the card shows 'Reaccionar'/'Guardar' and no 'editado', while 'Últimos' shows 'Me gusta'/'Guardado'/'editado'. Fix: add the viewer fields in the mixed-feed serializer (reuse _serialize_post) and map them in shapeAsPost."
+}

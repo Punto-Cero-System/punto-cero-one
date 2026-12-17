@@ -423,7 +423,7 @@
 }
 .pc-fx-chat-form button:disabled { opacity: 0.45; cursor: not-allowed; }
 @media (max-width: 900px) {
-  .pc-fx-chat-dock { right: 0.75rem; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  .pc-fx-chat-dock { right: 0.75rem; bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
   .pc-fx-chat-fab-label { display: none; }
   .pc-fx-chat-fab { padding: 0.8rem; }
   .pc-fx-chat-panel { height: min(480px, calc(100vh - 11rem)); }
