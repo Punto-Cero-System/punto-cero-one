@@ -7,7 +7,7 @@ const EMERALD = '#00C896';
 
 /**
  * Footer — PUNTO CERO ONE branded.
- * 4 columns · social icons only with tooltips · "Hecho en Latinoamérica" animated.
+ * 3 columns + legal row · social icons only with tooltips · "Hecho en Latinoamérica" animated.
  */
 const Footer = () => {
   const currentYear = new Date().getFullYear();
@@ -27,11 +27,9 @@ const Footer = () => {
     {
       title: 'ECOSISTEMA',
       links: [
-        { label: 'Punto Cero Legal', href: 'https://puntocerolegal.com', external: true, live: true },
-        { label: 'Punto Cero Health', soon: true },
-        { label: 'Punto Cero Contabilidad', soon: true },
-        { label: 'Punto Cero Viajes', soon: true },
-        { label: 'Punto Cero IA', soon: true },
+        { label: 'Punto Cero Legal', href: 'https://www.puntocerolegal.com', external: true, live: true },
+        { label: 'Punto Cero Medical', href: 'https://www.medical.puntocerosystem.com', external: true, live: true },
+        { label: 'Punto Cero Business', href: 'https://www.business.puntocerosystem.com', external: true, live: true },
       ],
     },
     {
@@ -44,15 +42,13 @@ const Footer = () => {
         { label: 'Contacto', href: 'mailto:puntocerosystem@gmail.com' },
       ],
     },
-    {
-      title: 'LEGAL',
-      links: [
-        { label: 'Política de Privacidad', to: '/legal/privacidad' },
-        { label: 'Política de Cookies', to: '/legal/cookies' },
-        { label: 'Términos y Condiciones', to: '/legal/terminos' },
-        { label: 'Acuerdo Profesional', to: '/legal/acuerdo-profesional' },
-      ],
-    },
+  ];
+
+  const legal = [
+    { key: 'privacidad', label: 'Política de Privacidad', to: '/legal/privacidad' },
+    { key: 'cookies', label: 'Política de Cookies', to: '/legal/cookies' },
+    { key: 'terminos', label: 'Términos y Condiciones', to: '/legal/terminos' },
+    { key: 'acuerdo-profesional', label: 'Acuerdo Profesional', to: '/legal/acuerdo-profesional' },
   ];
 
   // Icons only — the original URLs from the previous footer are preserved.
@@ -71,12 +67,12 @@ const Footer = () => {
     <footer data-testid="footer-punto-cero-one" style={{
       position: 'relative', background: '#050C1A',
       borderTop: '1px solid rgba(255, 255, 255, 0.05)',
-      padding: '5rem 2rem 2.5rem', overflow: 'hidden',
+      padding: '2.5rem 1.5rem 1.5rem', overflow: 'hidden',
     }}>
       {/* Ambient gradient */}
       <div style={{
         position: 'absolute', top: 0, left: '50%', transform: 'translateX(-50%)',
-        width: 800, height: 480,
+        width: 800, height: 300,
         background: `radial-gradient(ellipse at top, ${EMERALD}0F 0%, transparent 68%)`,
         pointerEvents: 'none',
       }} />
@@ -86,17 +82,17 @@ const Footer = () => {
         <div className="pcone-footer-top" style={{
           display: 'grid',
           gridTemplateColumns: 'minmax(280px, 1.1fr) 3fr',
-          gap: '3.5rem', marginBottom: '3rem', paddingBottom: '3rem',
+          gap: '2.5rem', marginBottom: '1.5rem', paddingBottom: '1.75rem',
           borderBottom: '1px solid rgba(255,255,255,0.06)',
         }}>
           {/* Brand */}
           <motion.div
             initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }} transition={{ duration: 0.7 }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginBottom: '1.25rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', marginBottom: '0.8rem' }}>
               <div style={{
                 fontFamily: '"Space Grotesk", sans-serif',
-                fontSize: '1.85rem', fontWeight: 700,
+                fontSize: '1.5rem', fontWeight: 700,
                 letterSpacing: '-0.02em', lineHeight: 1,
               }}>
                 <span style={{ color: '#FFFFFF' }}>PUNTO CERO</span>{' '}
@@ -109,15 +105,15 @@ const Footer = () => {
             </div>
 
             <p style={{
-              fontSize: '0.92rem', lineHeight: 1.7, color: 'rgba(255,255,255,0.55)',
-              marginBottom: '1.75rem', maxWidth: 320, fontWeight: 300,
+              fontSize: '0.85rem', lineHeight: 1.55, color: 'rgba(255,255,255,0.55)',
+              marginBottom: '1rem', maxWidth: 320, fontWeight: 300,
             }}>
               El ecosistema tecnológico de Latinoamérica. Un núcleo, múltiples verticales,
               una comunidad viva.
             </p>
 
             {/* Social icons — no text, just glow + tooltip */}
-            <div data-testid="footer-social-row" style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
+            <div data-testid="footer-social-row" style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
               {socials.map(({ name, Icon, url }) => (
                 <motion.a
                   key={name} href={url} target="_blank" rel="noopener noreferrer"
@@ -127,7 +123,7 @@ const Footer = () => {
                   transition={{ type: 'spring', stiffness: 240, damping: 18 }}
                   style={{
                     position: 'relative',
-                    width: 40, height: 40, borderRadius: '50%',
+                    width: 34, height: 34, borderRadius: '50%',
                     background: 'rgba(255,255,255,0.02)',
                     border: '1px solid rgba(255,255,255,0.12)',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -135,7 +131,7 @@ const Footer = () => {
                     transition: 'all 0.3s ease',
                   }}
                   className="pcone-social">
-                  <Icon size={16} />
+                  <Icon size={14} />
                 </motion.a>
               ))}
             </div>
@@ -143,7 +139,7 @@ const Footer = () => {
 
           {/* Navigation columns */}
           <div className="pcone-footer-cols" style={{
-            display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '2rem',
+            display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '1.5rem',
           }}>
             {cols.map((c, idx) => (
               <motion.div key={c.title}
@@ -151,9 +147,9 @@ const Footer = () => {
                 viewport={{ once: true }} transition={{ duration: 0.6, delay: idx * 0.08 }}>
                 <div style={{
                   fontSize: '0.68rem', fontWeight: 700,
-                  color: EMERALD, letterSpacing: '0.26em', marginBottom: '1.25rem',
+                  color: EMERALD, letterSpacing: '0.26em', marginBottom: '0.8rem',
                 }}>{c.title}</div>
-                <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                   {c.links.map((l) => (
                     <li key={l.label}>
                       <FooterLink {...l} />
@@ -168,9 +164,9 @@ const Footer = () => {
         {/* Bottom bar */}
         <div style={{
           display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-          flexWrap: 'wrap', gap: '1.5rem',
+          flexWrap: 'wrap', gap: '0.75rem',
         }}>
-          <div style={{ fontSize: '0.83rem', color: 'rgba(255,255,255,0.4)' }}>
+          <div style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.4)' }}>
             © {currentYear} <b style={{ color: 'rgba(255,255,255,0.6)' }}>Punto Cero One</b>. Todos los derechos reservados.
           </div>
 
@@ -179,7 +175,7 @@ const Footer = () => {
             initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }}
             style={{
               display: 'inline-flex', alignItems: 'center', gap: '0.6rem',
-              padding: '0.45rem 0.95rem', borderRadius: 100,
+              padding: '0.35rem 0.8rem', borderRadius: 100,
               background: 'rgba(0,200,150,0.08)', border: `1px solid ${EMERALD}55`,
               fontSize: '0.78rem', fontWeight: 600, color: EMERALD,
             }} data-testid="footer-made-in-latam">
@@ -192,11 +188,37 @@ const Footer = () => {
               style={{ fontSize: '1rem', lineHeight: 1 }}>🌎</motion.span>
           </motion.div>
         </div>
+
+        {/* Legal — una sola fila */}
+        <nav data-testid="footer-legal-row" aria-label="Legal" className="pcone-footer-legal" style={{
+          display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.6rem',
+          marginTop: '1.25rem', paddingTop: '1.25rem',
+          borderTop: '1px solid rgba(255,255,255,0.06)',
+        }}>
+          {legal.map((l) => (
+            <Link key={l.key} to={l.to} data-testid={`footer-legal-${l.key}`} className="pcone-legal-btn">
+              {l.label}
+            </Link>
+          ))}
+        </nav>
       </div>
 
       <style>{`
+        .pcone-legal-btn {
+          display: flex; align-items: center; justify-content: center; text-align: center;
+          padding: 0.55rem 0.6rem; border-radius: 100px;
+          border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.02);
+          color: rgba(255,255,255,0.7); text-decoration: none;
+          font-size: 0.76rem; font-weight: 600; line-height: 1.2;
+          transition: color 0.25s ease, border-color 0.25s ease, background-color 0.25s ease;
+        }
+        .pcone-legal-btn:hover { color: #FFFFFF; border-color: ${EMERALD}; background: rgba(0,200,150,0.08); }
+        @media (max-width: 640px) {
+          .pcone-footer-legal { gap: 0.35rem !important; }
+          .pcone-legal-btn { font-size: 0.62rem; padding: 0.5rem 0.25rem; border-radius: 12px; }
+        }
         @media (max-width: 900px) {
-          .pcone-footer-top { grid-template-columns: 1fr !important; gap: 2.5rem !important; }
+          .pcone-footer-top { grid-template-columns: 1fr !important; gap: 1.5rem !important; }
         }
       `}</style>
     </footer>
