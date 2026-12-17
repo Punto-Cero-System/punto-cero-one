@@ -370,7 +370,7 @@ const FeedSkeleton = () => (
 );
 
 const Bar = ({ w, h, circle }) => (
-  <div className="pc-bar pc-fx-skel" style={{
+  <div className="pc-fx-skel" style={{
     width: typeof w === 'number' ? `${w}px` : w,
     height: `${h}px`,
     borderRadius: circle ? '50%' : 6,

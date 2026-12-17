@@ -87,6 +87,8 @@
 /* Post action bar — keep the 4 actions in one row on phones (a global
    index.css mobile rule collapses every inline "1fr 1fr" grid to 1 column). */
 .pc-fx-actions.pc-fx-actions.pc-fx-actions { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+.pc-fx-actions > span { display: block !important; width: 100%; }
+.pc-fx-actions .pc-fx-action { width: 100%; }
 @media (max-width: 480px) {
   .pc-fx-actions .pc-fx-action {
     flex-direction: column; gap: 0.2rem !important;

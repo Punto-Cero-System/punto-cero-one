@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend-only visual regression check of the 'Comunidad profesional' refinement (Phase 2), run logged out, with all /api/** calls mocked through Playwright page.route in the test browser. All 10 requested checks passed. Home: section header, 'Ver toda la comunidad' link to /comunidad, logged-out banner with CTA to /join, tabs, intelligent feed grid, comments panel, disabled React/Save buttons, mobile action row, error state, loading skeleton and reduced-motion. /comunidad: group cards, category chips, join button and group detail modal. No React errors or page errors appeared in the console.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Group detail modal (/comunidad)", "issues": ["Subtitle reads '0 miembros · publicaciones · Público' when posts_count is missing from the group payload: there is no number before 'publicaciones'. My mock left out posts_count, so check whether the real API always sends it. This is older behaviour, not caused by the visual changes."]},
+      {"screen": "Post action bar, mobile 390px", "issues": ["All 4 buttons sit in one row (y=479). Compartir is narrower (58px) than the other three (70px) because of its wrapper. Cosmetic only."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: hide the 'publicaciones' segment in the group detail subtitle (or show 0) when posts_count is undefined"
+  ],
+  "critical_code_review_comments": [
+    "communityFx.css: the reduced-motion block covers every animation it introduces (enter, live-dot, sparkle, composer breath, skel, pop, reaction). Checked computed animationName: 'none' under reduce, pcFxEnter/pcFxPulse otherwise.",
+    "LiveFeed Bar uses both .pc-bar (inline <style> animation pcShimmer) and .pc-fx-skel. The two rules compete over background and animation, and they are only fully disabled under reduced motion because of !important. Consider dropping the legacy inline .pc-bar style.",
+    "FeedPostCard.jsx is 815 lines and LiveFeed.jsx is 457. FeedPostCard is over the 700-line guideline; consider splitting it later (not part of this task).",
+    "ActionButton still has inline onMouseEnter/onMouseLeave background handlers. These duplicate the .pc-fx-action:hover rule and may fight it, although the CSS wins through !important."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped as requested)", "frontend": "100% (10/10 requested checks)"},
+  "seed_data_creation": "None. All data was mocked in the browser through page.route.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "The preview backend is down. Mock with page.route('**/api/**') on any host: the bundle calls REACT_APP_BACKEND_URL (cero-uno-landing...), which is a different origin from the page URL faac6cd8..., and requests that are not mocked fail CORS (expected). Clear sessionStorage 'pc_intelligent_feed_cache_v1' with add_init_script. Results: one .pc-fx-tab-indicator in the DOM, and it moves to the Últimos tab (same bounding box). 'Para Ti' is disabled when logged out. Mobile action buttons all have the same top and scrollWidth equals 390. Error state shows the svg icon plus the 500 detail text. Loading state shows 16 .pc-fx-skel blocks during a 3s delay."
+}
