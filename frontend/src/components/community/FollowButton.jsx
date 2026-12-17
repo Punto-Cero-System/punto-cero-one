@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Check, Plus, Loader2 } from 'lucide-react';
 import { followsService } from '../../services/followsService';
 import { useCommunityAuth } from '../../contexts/CommunityAuthContext';
+import './communityFx.css';
 
 const EMERALD = '#00C896';
 const NAVY = '#0B1F3A';
@@ -85,6 +86,7 @@ const FollowButton = ({
       whileTap={{ scale: 0.96 }}
       whileHover={{ y: -1 }}
       data-testid={testid || `follow-${entityType}-${entityId}`}
+      className={`pc-fx-follow ${following ? 'is-following' : 'is-cta'}`}
       style={{
         display: 'inline-flex', alignItems: 'center', gap: 5,
         padding: dims.padding, borderRadius: 100,
@@ -94,8 +96,11 @@ const FollowButton = ({
         opacity: ready ? 1 : 0.6,
         ...(following ? followingStyle : notFollowingStyle),
       }}>
-      {busy ? <Loader2 size={dims.icon} className="pcone-spin" /> :
-        following ? <Check size={dims.icon} /> : <Plus size={dims.icon} />}
+      {busy ? <Loader2 size={dims.icon} className="pcone-spin" /> : (
+        <span key={following ? 'on' : 'off'} className="pc-fx-pop">
+          {following ? <Check size={dims.icon} /> : <Plus size={dims.icon} />}
+        </span>
+      )}
       {following ? 'Siguiendo' : 'Seguir'}
       <style>{`.pcone-spin { animation: pcSpin 1s linear infinite; }
         @keyframes pcSpin { to { transform: rotate(360deg); } }`}</style>

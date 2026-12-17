@@ -1,4 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';import EmptyState from '../components/EmptyState';import { Link } from 'react-router-dom';
+import React, { useCallback, useEffect, useState } from 'react';
+import EmptyState from '../components/EmptyState';
+import { Link } from 'react-router-dom';
 
 
 import { motion } from 'framer-motion';
@@ -9,6 +11,7 @@ import { groupsService } from '../services/feedService';
 // OMEGA B2 — integración con el Social Graph: el mismo FollowButton genérico
 // que ya usan company/hashtag, con entity_type="group". No hay servicio nuevo.
 import FollowButton from '../components/community/FollowButton';
+import '../components/community/communityFx.css';
 
 const CommunityPage = () => {
   const { user } = useCommunityAuth();
@@ -55,7 +58,7 @@ const CommunityPage = () => {
             onClick={() => setActiveCat(c.key)} testid={`community-cat-${c.key}`} />
         ))}
         <div style={{ marginLeft: 'auto' }}>
-          <button data-testid="community-create-btn"
+          <button data-testid="community-create-btn" className="pc-fx-btn"
             onClick={() => (isAuthed ? setCreatorOpen(true) : window.location.assign('/join'))}
             style={{
               display: 'inline-flex', alignItems: 'center', gap: 6,
@@ -79,6 +82,7 @@ const CommunityPage = () => {
             transition={{ duration: 0.3, delay: idx * 0.03 }}
             data-testid={`group-item-${g.id}`}
             onClick={() => setDetailOpen(g.id)}
+            className="pc-fx-card"
             style={{
               background: '#FFFFFF', borderRadius: 16,
               border: '1px solid rgba(11,31,58,0.06)',
@@ -87,15 +91,19 @@ const CommunityPage = () => {
               cursor: 'pointer', overflow: 'hidden',
             }}
           >
-            <div style={{
+            <span aria-hidden="true" className="pc-fx-card-glow" />
+            <div className="pc-fx-media" style={{ height: 96 }}>
+            <div className="pc-fx-media-fill" style={{
               height: 96,
               background: g.cover_url
                 ? `center / cover no-repeat url(${g.cover_url.startsWith('http') ? g.cover_url : `${process.env.REACT_APP_BACKEND_URL}${g.cover_url}`})`
                 : 'linear-gradient(135deg, #0B1F3A, #4C1D95, #7C3AED)',
             }} />
+            </div>
             <div style={{ padding: '0.9rem 1.15rem 1.1rem', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                 <div style={{
+                  position: 'relative',
                   width: 40, height: 40, borderRadius: 10,
                   background: 'linear-gradient(135deg, #0B1F3A, #7C3AED)',
                   color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -129,7 +137,7 @@ const CommunityPage = () => {
                     fontSize: '0.75rem', fontWeight: 700,
                   }}><Check size={12} /> Miembro</span>
                 ) : (
-                  <button data-testid={`group-join-${g.id}`}
+                  <button data-testid={`group-join-${g.id}`} className="pc-fx-btn"
                     onClick={(e) => { e.stopPropagation(); join(g); }}
                     style={{
                       padding: '0.4rem 0.85rem', borderRadius: 100,
@@ -185,7 +193,7 @@ const CommunityPage = () => {
 };
 
 const CatChip = ({ label, active, onClick, testid }) => (
-  <button onClick={onClick} data-testid={testid} style={{
+  <button onClick={onClick} data-testid={testid} className={`pc-fx-chip${active ? ' is-active' : ''}`} style={{
     padding: '0.35rem 0.85rem', borderRadius: 100, cursor: 'pointer',
     background: active ? 'rgba(11,31,58,0.9)' : '#FFFFFF',
     border: `1px solid ${active ? NAVY : 'rgba(11,31,58,0.12)'}`,

@@ -6,6 +6,7 @@ import PresenceDot from './PresenceDot';
 import UserHoverCard from './UserHoverCard';
 import { feedService, getViewSessionId } from '../../services/feedService';
 import { useCommunityAuth } from '../../contexts/CommunityAuthContext';
+import './communityFx.css';
 
 const NAVY = '#0B1F3A';
 
@@ -186,6 +187,7 @@ const FeedPostCard = ({ post: initial, onDelete }) => {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35 }}
       data-testid={`feed-post-${post.id}`}
+      className="pc-fx-card"
       style={{
         background: '#FFFFFF', borderRadius: 16,
         border: '1px solid rgba(11,31,58,0.06)',
@@ -193,14 +195,16 @@ const FeedPostCard = ({ post: initial, onDelete }) => {
         overflow: 'hidden',
       }}
     >
+      <span aria-hidden="true" className="pc-fx-card-glow" />
       {/* header */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', padding: '1rem 1.15rem 0.5rem' }}>
-        <div style={{ position: 'relative', width: 44, height: 44, flexShrink: 0 }}>
+        <div className="pc-fx-avatar-host" style={{ position: 'relative', width: 44, height: 44, flexShrink: 0 }}>
           {post.author.picture ? (
             <img src={post.author.picture} alt={post.author.name} referrerPolicy="no-referrer"
+              className="pc-fx-avatar"
               style={{ width: 44, height: 44, borderRadius: '50%', objectFit: 'cover' }} />
           ) : post.is_growth ? (
-            <div style={{
+            <div className="pc-fx-avatar" style={{
               width: 44, height: 44, borderRadius: 12,
               background: 'linear-gradient(135deg, #0EA5E9, #7C3AED)',
               color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -208,7 +212,7 @@ const FeedPostCard = ({ post: initial, onDelete }) => {
               letterSpacing: '0.1em',
             }}>RSS</div>
           ) : (
-            <div style={{
+            <div className="pc-fx-avatar" style={{
               width: 44, height: 44, borderRadius: '50%',
               background: 'linear-gradient(135deg, #0B1F3A 0%, #7C3AED 100%)',
               color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -225,7 +229,7 @@ const FeedPostCard = ({ post: initial, onDelete }) => {
             </span>
           ) : (
             <UserHoverCard userId={post.author.id} fallback={post.author}>
-              <span data-testid={`feed-post-author-${post.id}`}
+              <span data-testid={`feed-post-author-${post.id}`} className="pc-fx-author"
                 style={{ fontWeight: 700, fontSize: '0.92rem', color: NAVY, cursor: 'default' }}>
                 {post.author.name}
               </span>
@@ -309,7 +313,7 @@ const FeedPostCard = ({ post: initial, onDelete }) => {
         {post.hashtags?.length > 0 && (
           <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', marginTop: '0.55rem' }}>
             {post.hashtags.map((t) => (
-              <span key={t} style={{
+              <span key={t} className="pc-fx-tag" style={{
                 padding: '0.15rem 0.55rem', borderRadius: 100,
                 background: 'rgba(0,200,150,0.1)', color: '#00A277',
                 fontSize: '0.7rem', fontWeight: 700,
@@ -352,6 +356,7 @@ const FeedPostCard = ({ post: initial, onDelete }) => {
         }}>
           <a href={post.link_url} target="_blank" rel="noopener noreferrer"
             data-testid={`feed-post-source-cta-${post.id}`}
+            className="pc-fx-btn"
             style={{
               display: 'inline-flex', alignItems: 'center', gap: '0.4rem',
               padding: '0.5rem 0.85rem', borderRadius: 100,
@@ -365,6 +370,7 @@ const FeedPostCard = ({ post: initial, onDelete }) => {
             postId={post.id} isAuthed={isAuthed} align="right">
             <button data-testid={`feed-post-share-${post.id}`}
               onClick={() => setSharePopoverOpen((v) => !v)}
+              className="pc-fx-btn pc-fx-btn--ghost"
               style={{
                 display: 'inline-flex', alignItems: 'center', gap: '0.4rem',
                 padding: '0.5rem 0.85rem', borderRadius: 100,
@@ -376,7 +382,7 @@ const FeedPostCard = ({ post: initial, onDelete }) => {
           </SharePopover>
         </div>
       ) : (
-        <div style={{
+        <div className="pc-fx-actions" style={{
           display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr',
           padding: '0.4rem 0.55rem', gap: '0.25rem',
           borderTop: '1px solid rgba(11,31,58,0.05)',
@@ -433,6 +439,7 @@ const FeedPostCard = ({ post: initial, onDelete }) => {
                   type="text" value={commentBody} onChange={(e) => setCommentBody(e.target.value)}
                   placeholder="Escribe un comentario…"
                   data-testid={`feed-post-comment-input-${post.id}`}
+                  className="pc-fx-input"
                   style={{
                     flex: 1, padding: '0.55rem 0.85rem', borderRadius: 100,
                     border: '1px solid rgba(11,31,58,0.12)', outline: 'none',
@@ -441,6 +448,7 @@ const FeedPostCard = ({ post: initial, onDelete }) => {
                 />
                 <button type="submit" disabled={!commentBody.trim() || busy}
                   data-testid={`feed-post-comment-submit-${post.id}`} aria-label="Publicar comentario"
+                  className="pc-fx-btn"
                   style={{
                     padding: '0.5rem 0.85rem', borderRadius: 100, border: 'none',
                     background: NAVY, color: '#FFFFFF', cursor: 'pointer', fontSize: '0.8rem',
@@ -454,13 +462,14 @@ const FeedPostCard = ({ post: initial, onDelete }) => {
               <div style={{ fontSize: '0.8rem', color: 'rgba(11,31,58,0.5)' }}>Sé el primero en comentar.</div>
             )}
             {comments.map((c) => (
-              <div key={c.id} data-testid={`feed-comment-${c.id}`}
+              <div key={c.id} data-testid={`feed-comment-${c.id}`} className="pc-fx-enter"
                 style={{ display: 'flex', gap: '0.55rem', padding: '0.4rem 0', alignItems: 'flex-start' }}>
                 {c.author.picture ? (
                   <img src={c.author.picture} alt={c.author.name} referrerPolicy="no-referrer"
+                    className="pc-fx-avatar"
                     style={{ width: 30, height: 30, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
                 ) : (
-                  <div style={{ width: 30, height: 30, borderRadius: '50%', background: '#0A0F1C', color: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 700, flexShrink: 0 }}>
+                  <div className="pc-fx-avatar" style={{ width: 30, height: 30, borderRadius: '50%', background: '#0A0F1C', color: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 700, flexShrink: 0 }}>
                     {(c.author.name || 'M').charAt(0).toUpperCase()}
                   </div>
                 )}
@@ -494,6 +503,7 @@ const ActionButton = ({ icon, label, onClick, active, disabled, testid }) => (
   <button
     onClick={onClick} disabled={disabled}
     data-testid={testid}
+    className={`pc-fx-action${active ? ' is-active' : ''}`}
     style={{
       display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
       gap: '0.4rem', padding: '0.55rem', borderRadius: 8,
@@ -517,6 +527,7 @@ const ReactionButton = ({ meta, onClick, onPickReaction, disabled, testid }) => 
   return (
     <div style={{ position: 'relative' }} onMouseEnter={open} onMouseLeave={close}>
       <button onClick={onClick} disabled={disabled} data-testid={testid}
+        className={`pc-fx-action${meta ? ' is-active' : ''}`}
         style={{
           width: '100%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
           gap: '0.4rem', padding: '0.55rem', borderRadius: 8,
@@ -526,7 +537,7 @@ const ReactionButton = ({ meta, onClick, onPickReaction, disabled, testid }) => 
           fontSize: '0.8rem', fontWeight: 600, opacity: disabled ? 0.55 : 1,
         }}>
         {meta
-          ? (<><meta.icon size={16} /><span>{meta.label}</span></>)
+          ? (<><span key={meta.kind} className="pc-fx-pop"><meta.icon size={16} /></span><span>{meta.label}</span></>)
           : (<><Heart size={16} /><span>Reaccionar</span></>)}
       </button>
       <AnimatePresence>
@@ -539,18 +550,20 @@ const ReactionButton = ({ meta, onClick, onPickReaction, disabled, testid }) => 
             data-testid={`${testid}-picker`}
             style={{
               position: 'absolute', bottom: 'calc(100% + 6px)', left: '50%',
-              transform: 'translateX(-50%)',
+              x: '-50%',
               display: 'flex', gap: '0.35rem', padding: '0.4rem 0.55rem',
               background: '#FFFFFF', borderRadius: 100,
               boxShadow: '0 8px 32px rgba(11,31,58,0.15)',
               border: '1px solid rgba(11,31,58,0.06)', zIndex: 5,
             }}
           >
-            {REACTIONS.map((r) => (
+            {REACTIONS.map((r, i) => (
               <button key={r.kind} onClick={() => { onPickReaction(r.kind); setShowPicker(false); }}
                 data-testid={`${testid}-picker-${r.kind}`}
                 title={r.label}
+                className="pc-fx-reaction"
                 style={{
+                  animationDelay: `${i * 35}ms`,
                   width: 32, height: 32, borderRadius: '50%', border: 'none',
                   background: `${r.color}18`, color: r.color, cursor: 'pointer',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',

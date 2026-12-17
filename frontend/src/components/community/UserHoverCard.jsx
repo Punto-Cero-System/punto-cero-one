@@ -74,16 +74,19 @@ const UserHoverCard = ({ userId, fallback, children }) => {
               boxShadow: '0 24px 60px rgba(11,31,58,0.18), 0 0 0 1px rgba(11,31,58,0.06)',
               padding: '1rem 1rem 1.1rem',
               cursor: 'default',
+              overflow: 'hidden',
             }}
             onMouseEnter={() => clearTimeout(leaveTimer.current)}
             onMouseLeave={onLeave}>
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 10 }}>
-              <div style={{ position: 'relative', width: 48, height: 48, flexShrink: 0 }}>
+            <span className="pc-fx-profile-band" aria-hidden="true" />
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 10, position: 'relative' }}>
+              <div className="pc-fx-avatar-host" style={{ position: 'relative', width: 48, height: 48, flexShrink: 0 }}>
                 {picture ? (
                   <img src={picture} alt={name} referrerPolicy="no-referrer"
+                    className="pc-fx-avatar"
                     style={{ width: 48, height: 48, borderRadius: '50%', objectFit: 'cover' }} />
                 ) : (
-                  <div style={{
+                  <div className="pc-fx-avatar" style={{
                     width: 48, height: 48, borderRadius: '50%',
                     background: `linear-gradient(135deg, ${NAVY}, #7C3AED)`,
                     color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -115,11 +118,11 @@ const UserHoverCard = ({ userId, fallback, children }) => {
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               <FollowButton entityType="user" entityId={userId} size="sm"
                 testid={`hover-follow-${userId}`} />
-              <a href={`/mensajes?to=${userId}`} style={ghostBtn}
+              <a href={`/mensajes?to=${userId}`} style={ghostBtn} className="pc-fx-btn pc-fx-btn--ghost"
                 data-testid={`hover-message-${userId}`}>
                 <MessageCircle size={12} /> Mensaje
               </a>
-              <a href={`/perfil/${userId}`} style={{ ...ghostBtn, marginLeft: 'auto' }}
+              <a href={`/perfil/${userId}`} style={{ ...ghostBtn, marginLeft: 'auto' }} className="pc-fx-btn pc-fx-btn--ghost"
                 data-testid={`hover-profile-${userId}`}>
                 Ver perfil <ExternalLink size={11} />
               </a>

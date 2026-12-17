@@ -9,6 +9,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { ExternalLink } from 'lucide-react';
+import '../communityFx.css';
 
 const NAVY = '#0B1F3A';
 
@@ -33,7 +34,9 @@ const BaseCard = ({
     transition={{ duration: 0.35 }}
     data-testid={testid}
     onClick={onClick}
+    className={`pc-fx-card${onClick ? ' pc-fx-card--lift' : ''}`}
     style={{
+      '--pc-accent': `${accent}88`,
       background: '#FFFFFF',
       borderRadius: 16,
       border: '1px solid rgba(11,31,58,0.06)',
@@ -47,14 +50,15 @@ const BaseCard = ({
   >
     <span
       aria-hidden
+      className="pc-fx-accent"
       style={{
-        position: 'absolute', top: 0, left: 0, right: 0, height: 3,
+        position: 'absolute', top: 0, left: 0, right: 0, height: 3, zIndex: 1,
         background: `linear-gradient(90deg, ${accent}, ${accent}66)`,
       }}
     />
 
     {media && (
-      <div style={{ borderBottom: '1px solid rgba(11,31,58,0.04)' }}>
+      <div className="pc-fx-media" style={{ borderBottom: '1px solid rgba(11,31,58,0.04)' }}>
         {media}
       </div>
     )}
@@ -125,6 +129,7 @@ export const CardCTA = ({ href, label, icon: Icon = ExternalLink, color = NAVY, 
     target={href && href.startsWith('http') ? '_blank' : undefined}
     rel="noopener noreferrer"
     data-testid={testid}
+    className="pc-fx-btn"
     style={{
       display: 'inline-flex', alignItems: 'center', gap: 6,
       padding: '0.5rem 0.85rem', borderRadius: 100,
@@ -139,6 +144,7 @@ export const CardGhostCTA = ({ onClick, label, icon: Icon, testid }) => (
   <button
     onClick={onClick}
     data-testid={testid}
+    className="pc-fx-btn pc-fx-btn--ghost"
     style={{
       display: 'inline-flex', alignItems: 'center', gap: 6,
       padding: '0.45rem 0.75rem', borderRadius: 100,

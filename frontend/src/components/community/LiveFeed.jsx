@@ -1,10 +1,12 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Loader, Filter, Sparkles } from 'lucide-react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
+import { Loader, Filter, Sparkles, AlertCircle } from 'lucide-react';
 import { feedService, categoryService, growthService } from '../../services/feedService';
 import { useCommunityAuth } from '../../contexts/CommunityAuthContext';
 import FeedPostCard from './FeedPostCard';
 import FeedComposer from './FeedComposer';
 import IntelligentFeed from './IntelligentFeed';
+import './communityFx.css';
 
 const NAVY = '#0B1F3A';
 
@@ -43,6 +45,8 @@ const mergeFeedAndGrowth = (posts, growth) => {
  */
 const LiveFeed = ({ initialCategory = null }) => {
   const { user } = useCommunityAuth();
+  // Unique id so several LiveFeed instances never share the tab indicator.
+  const tabsId = useId();
   const [items, setItems] = useState([]);
   const [hasMore, setHasMore] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -211,20 +215,20 @@ const LiveFeed = ({ initialCategory = null }) => {
       )}
 
       {/* Tabs: Descubrir / Últimos / Para Ti */}
-      <div data-testid="feed-tabs" style={{
+      <div data-testid="feed-tabs" className="pc-fx-tabs" style={{
         display: 'flex', gap: '0.35rem', padding: '0.4rem',
         background: '#FFFFFF', borderRadius: 100,
         border: '1px solid rgba(11,31,58,0.06)',
         alignSelf: 'flex-start', flexWrap: 'wrap',
       }}>
         <TabButton active={tab === 'discover'} onClick={() => setTab('discover')}
-          testid="feed-tab-discover">
+          testid="feed-tab-discover" groupId={tabsId}>
           <Sparkles size={12} style={{ marginRight: 3 }} /> Descubrir
         </TabButton>
         <TabButton active={tab === 'latest'} onClick={() => setTab('latest')}
-          testid="feed-tab-latest">Últimos</TabButton>
+          testid="feed-tab-latest" groupId={tabsId}>Últimos</TabButton>
         <TabButton active={tab === 'for-you'} onClick={() => isAuthed && setTab('for-you')}
-          disabled={!isAuthed} testid="feed-tab-for-you">
+          disabled={!isAuthed} testid="feed-tab-for-you" groupId={tabsId}>
           Para Ti {tab === 'for-you' && forYouMode && <ModeBadge mode={forYouMode} />}
         </TabButton>
       </div>
@@ -331,18 +335,18 @@ const LiveFeed = ({ initialCategory = null }) => {
       )}
 
       {error && (
-        <div data-testid="feed-error" style={{
+        <div data-testid="feed-error" className="pc-fx-error" style={{
           padding: '0.85rem 1rem', borderRadius: 10,
           background: 'rgba(255,90,90,0.08)', color: '#B91C1C',
           border: '1px solid rgba(255,90,90,0.25)', fontSize: '0.85rem',
-        }}>{error}</div>
+        }}><AlertCircle size={16} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" /><span>{error}</span></div>
       )}
     </div>
   );
 };
 
 const FeedSkeleton = () => (
-  <div data-testid="feed-skeleton" style={{
+  <div data-testid="feed-skeleton" className="pc-fx-card" style={{
     background: '#FFFFFF', borderRadius: 16, padding: '1rem 1.15rem',
     border: '1px solid rgba(11,31,58,0.06)',
     display: 'flex', flexDirection: 'column', gap: '0.6rem',
@@ -366,7 +370,7 @@ const FeedSkeleton = () => (
 );
 
 const Bar = ({ w, h, circle }) => (
-  <div className="pc-bar" style={{
+  <div className="pc-bar pc-fx-skel" style={{
     width: typeof w === 'number' ? `${w}px` : w,
     height: `${h}px`,
     borderRadius: circle ? '50%' : 6,
@@ -374,7 +378,7 @@ const Bar = ({ w, h, circle }) => (
 );
 
 const ComposerLoggedOut = () => (
-  <div data-testid="feed-composer-locked" style={{
+  <div data-testid="feed-composer-locked" className="pc-fx-composer-banner" style={{
     background: 'linear-gradient(120deg, rgba(11,31,58,0.98), rgba(76,29,149,0.92))',
     color: '#FFFFFF', borderRadius: 16, padding: '1.15rem 1.25rem',
     display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap',
@@ -386,7 +390,7 @@ const ComposerLoggedOut = () => (
         Únete con Google para publicar, reaccionar y comentar.
       </div>
     </div>
-    <a href="/join" data-testid="feed-composer-join-cta" style={{
+    <a href="/join" data-testid="feed-composer-join-cta" className="pc-fx-btn" style={{
       padding: '0.55rem 1rem', borderRadius: 100,
       background: 'linear-gradient(135deg, #00C896, #06B6D4)', color: '#0B1F3A',
       fontWeight: 800, fontSize: '0.82rem', textDecoration: 'none',
@@ -396,6 +400,7 @@ const ComposerLoggedOut = () => (
 
 const FilterChip = ({ label, active, onClick, color = '#00C896', testid }) => (
   <button onClick={onClick} data-testid={testid}
+    className={`pc-fx-chip${active ? ' is-active' : ''}`}
     style={{
       padding: '0.3rem 0.75rem', borderRadius: 100, cursor: 'pointer',
       background: active ? `${color}22` : 'rgba(11,31,58,0.03)',
@@ -405,17 +410,32 @@ const FilterChip = ({ label, active, onClick, color = '#00C896', testid }) => (
     }}>{label}</button>
 );
 
-const TabButton = ({ active, onClick, disabled, children, testid }) => (
-  <button onClick={onClick} disabled={disabled} data-testid={testid}
-    style={{
-      padding: '0.4rem 0.95rem', borderRadius: 100,
-      background: active ? NAVY : 'transparent',
-      color: active ? '#FFFFFF' : (disabled ? 'rgba(11,31,58,0.3)' : NAVY),
-      border: 'none', cursor: disabled ? 'not-allowed' : 'pointer',
-      fontSize: '0.78rem', fontWeight: 700, letterSpacing: '0.02em',
-      display: 'inline-flex', alignItems: 'center', gap: 6,
-    }}>{children}</button>
-);
+const TabButton = ({ active, onClick, disabled, children, testid, groupId }) => {
+  const reduce = useReducedMotion();
+  return (
+    <button onClick={onClick} disabled={disabled} data-testid={testid}
+      className={`pc-fx-tab${active ? ' is-active' : ''}`}
+      style={{
+        padding: '0.4rem 0.95rem', borderRadius: 100,
+        // Active background is painted by the sliding indicator below.
+        background: 'transparent',
+        color: active ? '#FFFFFF' : (disabled ? 'rgba(11,31,58,0.3)' : NAVY),
+        border: 'none', cursor: disabled ? 'not-allowed' : 'pointer',
+        fontSize: '0.78rem', fontWeight: 700, letterSpacing: '0.02em',
+        display: 'inline-flex', alignItems: 'center', gap: 6,
+      }}>
+      {active && (
+        <motion.span
+          layoutId={`pc-feed-tab-${groupId}`}
+          className="pc-fx-tab-indicator"
+          aria-hidden="true"
+          transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 34 }}
+        />
+      )}
+      {children}
+    </button>
+  );
+};
 
 const ModeBadge = ({ mode }) => {
   const map = {

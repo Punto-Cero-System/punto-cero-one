@@ -10,9 +10,10 @@
  * - Lazy-loads images inside cards (loading="lazy" on <img>).
  */
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { Loader, RefreshCw, MapPin, Sparkles, ChevronDown } from 'lucide-react';
+import { Loader, RefreshCw, MapPin, Sparkles, ChevronDown, AlertCircle } from 'lucide-react';
 import { contentSourcesService } from '../../services/feedService';
 import ContentCard from './cards/ContentCard';
+import './communityFx.css';
 
 const NAVY = '#0B1F3A';
 const PAGE_SIZE = 12;                 // 10-15 range per user directive
@@ -245,7 +246,7 @@ const IntelligentFeed = ({ limit = PAGE_SIZE, country }) => {
   return (
     <div data-testid="intelligent-feed" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', flexWrap: 'wrap' }}>
-        <span data-testid="intelligent-feed-badge" style={{
+        <span data-testid="intelligent-feed-badge" className="pc-fx-sparkle" style={{
           display: 'inline-flex', alignItems: 'center', gap: 5,
           padding: '0.32rem 0.7rem', borderRadius: 100,
           background: 'linear-gradient(135deg, rgba(139,92,246,0.15), rgba(34,211,238,0.15))',
@@ -266,6 +267,7 @@ const IntelligentFeed = ({ limit = PAGE_SIZE, country }) => {
         )}
         <button data-testid="intelligent-feed-refresh" onClick={refresh}
           disabled={loading}
+          className="pc-fx-btn pc-fx-btn--ghost"
           style={{
             marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 5,
             padding: '0.35rem 0.65rem', borderRadius: 100,
@@ -279,24 +281,43 @@ const IntelligentFeed = ({ limit = PAGE_SIZE, country }) => {
 
       {loading && items.length === 0 && (
         <div data-testid="intelligent-feed-loading" style={{
-          padding: '2rem 1.5rem', textAlign: 'center',
+          padding: '1.15rem 1.15rem 1.4rem',
           background: '#FFFFFF', borderRadius: 16,
-          border: '1px dashed rgba(11,31,58,0.12)',
-          minHeight: 600, display: 'flex',
-          alignItems: 'center', justifyContent: 'center',
+          border: '1px solid rgba(11,31,58,0.06)',
+          boxShadow: '0 8px 28px rgba(11,31,58,0.05)',
+          minHeight: 600, display: 'flex', flexDirection: 'column', gap: '0.85rem',
           color: 'rgba(11,31,58,0.5)',
         }}>
-          <Loader size={16} className="pc-spin" style={{ marginRight: 8 }} />
-          Componiendo tu feed personalizado…
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.85rem', padding: '0.35rem 0' }}>
+            <Loader size={16} className="pc-spin" style={{ marginRight: 8 }} />
+            Componiendo tu feed personalizado…
+          </div>
+          {[0, 1, 2].map((i) => (
+            <div key={i} aria-hidden="true" style={{
+              border: '1px solid rgba(11,31,58,0.05)', borderRadius: 14,
+              padding: '1rem 1.1rem', display: 'flex', flexDirection: 'column', gap: '0.6rem',
+            }}>
+              <div style={{ display: 'flex', gap: '0.7rem', alignItems: 'center' }}>
+                <div className="pc-fx-skel" style={{ width: 40, height: 40, borderRadius: '50%' }} />
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div className="pc-fx-skel" style={{ width: '38%', height: 11 }} />
+                  <div className="pc-fx-skel" style={{ width: '24%', height: 9 }} />
+                </div>
+              </div>
+              <div className="pc-fx-skel" style={{ width: '100%', height: 11 }} />
+              <div className="pc-fx-skel" style={{ width: '82%', height: 11 }} />
+              {i === 0 && <div className="pc-fx-skel" style={{ width: '100%', height: 140, borderRadius: 12 }} />}
+            </div>
+          ))}
         </div>
       )}
 
       {error && items.length === 0 && (
-        <div data-testid="intelligent-feed-error" style={{
+        <div data-testid="intelligent-feed-error" className="pc-fx-error" style={{
           padding: '0.9rem 1rem', borderRadius: 12,
           background: 'rgba(255,90,90,0.08)', color: '#B91C1C',
           border: '1px solid rgba(255,90,90,0.25)', fontSize: '0.85rem',
-        }}>{error}</div>
+        }}><AlertCircle size={16} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" /><span>{error}</span></div>
       )}
 
       {items.length > 0 && (
@@ -307,6 +328,8 @@ const IntelligentFeed = ({ limit = PAGE_SIZE, country }) => {
             const layout = it.layout || 'medium';
             return (
               <div key={`${it.kind}-${it.id || idx}`}
+                className="pc-fx-enter"
+                style={{ animationDelay: `${Math.min(idx % limit, 8) * 55}ms` }}
                 data-testid={`feed-slot-${layout}-${idx}`}
                 data-layout={layout}
                 data-kind={it.kind}>
@@ -324,6 +347,7 @@ const IntelligentFeed = ({ limit = PAGE_SIZE, country }) => {
             data-testid="intelligent-feed-load-more"
             onClick={loadMore}
             disabled={loading}
+            className="pc-fx-btn"
             style={{
               display: 'inline-flex', alignItems: 'center', gap: 8,
               padding: '0.7rem 1.2rem', borderRadius: 100,
@@ -344,7 +368,7 @@ const IntelligentFeed = ({ limit = PAGE_SIZE, country }) => {
       )}
 
       {!hasMore && items.length > 0 && (
-        <div data-testid="intelligent-feed-end" style={{
+        <div data-testid="intelligent-feed-end" className="pc-fx-end" style={{
           padding: '1.2rem', textAlign: 'center',
           color: 'rgba(11,31,58,0.4)', fontSize: '0.75rem', fontWeight: 700,
           letterSpacing: '0.14em', textTransform: 'uppercase',

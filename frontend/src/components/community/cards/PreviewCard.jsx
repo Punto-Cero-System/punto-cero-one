@@ -9,6 +9,7 @@
  */
 import React from 'react';
 import { Link } from 'react-router-dom';
+import '../communityFx.css';
 import {
   Newspaper, Briefcase, CalendarDays, Play, Building2, ShoppingBag,
   Users, Github, Database, Mic, ArrowRight,
@@ -35,6 +36,7 @@ const PreviewCard = ({ item }) => {
 
   return (
     <article data-testid={`card-preview-${item.kind}-${item.id}`}
+      className="pc-fx-card"
       style={{
         display: 'flex', gap: '0.75rem', alignItems: 'center',
         padding: '0.9rem 1.05rem', background: '#FFFFFF',
@@ -81,6 +83,7 @@ const PreviewCard = ({ item }) => {
       </div>
       <Link to={meta.route}
         data-testid={`card-preview-cta-${item.kind}-${item.id}`}
+        className="pc-fx-btn"
         style={{
           display: 'inline-flex', alignItems: 'center', gap: 4,
           padding: '0.45rem 0.85rem', borderRadius: 100,

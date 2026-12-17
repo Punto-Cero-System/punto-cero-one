@@ -30,6 +30,7 @@ import { Radio } from 'lucide-react';
 import FeedWidget from './workspace/FeedWidget';
 import GettingStartedChecklist from './GettingStartedChecklist';
 import { useCommunityAuth } from '../../contexts/CommunityAuthContext';
+import './communityFx.css';
 
 const NAVY = '#0B1F3A';
 
@@ -55,10 +56,14 @@ const CommunityFeedSection = () => {
         // `scrollMarginTop` compensa el header fijo de 58px para que el
         // ancla no quede escondida debajo de él.
         scrollMarginTop: '58px',
+        position: 'relative',
+        isolation: 'isolate',
       }}
     >
+      {/* Ambient technological backdrop (decorative, behind the header) */}
+      <div className="pc-fx-section-decor" aria-hidden="true" />
       {/* Section header — establishes "this is the main content", not a card. */}
-      <header style={{ marginBottom: '1.15rem' }}>
+      <header style={{ marginBottom: '1.15rem', position: 'relative', zIndex: 1 }}>
         <div
           style={{
             display: 'inline-flex', alignItems: 'center', gap: '0.45rem',
@@ -68,6 +73,7 @@ const CommunityFeedSection = () => {
         >
           <span
             aria-hidden="true"
+            className="pc-fx-live-dot"
             style={{
               width: 7, height: 7, borderRadius: '50%', background: '#00C896',
               boxShadow: '0 0 0 3px rgba(0,200,150,0.18)',
@@ -102,6 +108,7 @@ const CommunityFeedSection = () => {
         <Link
           to="/comunidad"
           data-testid="community-feed-see-all"
+          className="pc-fx-link"
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 6,
             fontSize: '0.78rem', fontWeight: 800, color: '#00A277',
@@ -117,6 +124,7 @@ const CommunityFeedSection = () => {
       <div
         data-testid="community-feed-host"
         style={{
+          position: 'relative', zIndex: 1,
           borderRadius: 20,
           boxShadow: '0 18px 50px rgba(11,31,58,0.08)',
         }}

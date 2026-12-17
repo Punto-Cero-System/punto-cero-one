@@ -1,0 +1,254 @@
+/*
+ * communityFx.css — shared visual layer for "Comunidad profesional".
+ *
+ * Purely presentational: depth, hierarchy, micro-interactions and states for
+ * the existing community components (feed, post cards, mixed-feed cards,
+ * follow buttons, groups, hover cards). No logic, texts or data live here.
+ *
+ * Institutional palette only: Navy #0B1F3A · Emerald #00C896 · Gold #D4AF37.
+ * Every motion rule is neutralised under `prefers-reduced-motion: reduce`.
+ * Class prefix `pc-fx-` avoids collisions with existing styles.
+ */
+
+/* ---------- Cards: depth + hierarchy ---------------------------------- */
+.pc-fx-card {
+  position: relative;
+  box-shadow: 0 1px 2px rgba(11, 31, 58, 0.04), 0 8px 28px rgba(11, 31, 58, 0.05) !important;
+  transition: box-shadow 0.35s ease, border-color 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pc-fx-card:hover {
+  border-color: rgba(0, 200, 150, 0.22) !important;
+  box-shadow: 0 2px 4px rgba(11, 31, 58, 0.05), 0 18px 46px rgba(11, 31, 58, 0.10) !important;
+}
+.pc-fx-card--lift:hover { transform: translateY(-2px); }
+
+/* Top hairline that lights up on hover (emerald → gold). */
+.pc-fx-card-glow {
+  position: absolute; top: 0; left: 0; right: 0; height: 2px; z-index: 2;
+  background: linear-gradient(90deg, #00C896 0%, rgba(0, 200, 150, 0.55) 45%, rgba(212, 175, 55, 0.7) 100%);
+  opacity: 0; transform: scaleX(0.4); transform-origin: left center;
+  transition: opacity 0.4s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.pc-fx-card:hover .pc-fx-card-glow { opacity: 1; transform: scaleX(1); }
+
+/* Accent bar of the mixed-feed BaseCard (keeps each card's own accent). */
+.pc-fx-accent { transition: box-shadow 0.35s ease, height 0.35s ease; }
+.pc-fx-card:hover .pc-fx-accent { height: 4px !important; box-shadow: 0 0 14px var(--pc-accent, #00C896); }
+
+/* Media zoom inside cards. */
+.pc-fx-media { overflow: hidden; }
+.pc-fx-media img { transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
+.pc-fx-card:hover .pc-fx-media img { transform: scale(1.03); }
+.pc-fx-media-fill { transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
+.pc-fx-card:hover .pc-fx-media-fill { transform: scale(1.04); }
+
+/* ---------- Professional profiles: avatar ring ------------------------ */
+.pc-fx-avatar {
+  box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 3.5px rgba(0, 200, 150, 0.35);
+  transition: box-shadow 0.35s ease;
+}
+.pc-fx-card:hover .pc-fx-avatar,
+.pc-fx-avatar-host:hover .pc-fx-avatar {
+  box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 3.5px rgba(0, 200, 150, 0.75), 0 0 18px rgba(0, 200, 150, 0.25);
+}
+.pc-fx-author { transition: color 0.25s ease; }
+.pc-fx-author:hover { color: #00A277 !important; }
+
+/* Hover card (perfil) — header band */
+.pc-fx-profile-band {
+  position: absolute; top: 0; left: 0; right: 0; height: 46px;
+  border-radius: 16px 16px 0 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse at 20% 0%, rgba(0, 200, 150, 0.22), transparent 60%),
+    radial-gradient(ellipse at 90% 0%, rgba(212, 175, 55, 0.16), transparent 55%),
+    linear-gradient(180deg, rgba(11, 31, 58, 0.05), transparent);
+}
+
+/* ---------- Interaction buttons --------------------------------------- */
+.pc-fx-action {
+  transition: background-color 0.2s ease, color 0.2s ease, transform 0.15s ease !important;
+}
+.pc-fx-action:not(:disabled):not(.is-active):hover {
+  background: rgba(11, 31, 58, 0.045) !important;
+  color: #0B1F3A !important;
+}
+.pc-fx-action:not(:disabled):active { transform: scale(0.97); }
+.pc-fx-action svg { transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
+.pc-fx-action:not(:disabled):hover svg { transform: translateY(-1px) scale(1.08); }
+.pc-fx-action:focus-visible,
+.pc-fx-btn:focus-visible,
+.pc-fx-chip:focus-visible,
+.pc-fx-follow:focus-visible,
+.pc-fx-tab:focus-visible {
+  outline: 2px solid #00C896; outline-offset: 2px;
+}
+
+/* Post action bar — keep the 4 actions in one row on phones (a global
+   index.css mobile rule collapses every inline "1fr 1fr" grid to 1 column). */
+.pc-fx-actions.pc-fx-actions.pc-fx-actions { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+@media (max-width: 480px) {
+  .pc-fx-actions .pc-fx-action {
+    flex-direction: column; gap: 0.2rem !important;
+    padding: 0.5rem 0.15rem !important; font-size: 0.68rem !important;
+  }
+}
+
+/* Reaction "pop" when the user's reaction changes. */
+.pc-fx-pop { display: inline-flex; animation: pcFxPop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes pcFxPop {
+  0% { transform: scale(0.6); }
+  60% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+
+/* Reaction picker items */
+.pc-fx-reaction {
+  animation: pcFxRise 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+}
+.pc-fx-reaction:hover { transform: translateY(-3px) scale(1.18); box-shadow: 0 6px 14px rgba(11, 31, 58, 0.14); }
+@keyframes pcFxRise {
+  from { opacity: 0; transform: translateY(6px) scale(0.8); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Generic primary / ghost buttons */
+.pc-fx-btn {
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease, background-color 0.25s ease, border-color 0.25s ease !important;
+}
+.pc-fx-btn:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(11, 31, 58, 0.16); }
+.pc-fx-btn:not(:disabled):active { transform: translateY(0) scale(0.98); }
+.pc-fx-btn--ghost:not(:disabled):hover {
+  background: rgba(11, 31, 58, 0.08) !important;
+  box-shadow: none;
+}
+
+/* Follow button */
+.pc-fx-follow { position: relative; }
+.pc-fx-follow.is-cta:not(:disabled):hover { box-shadow: 0 10px 24px rgba(0, 200, 150, 0.35), 0 0 0 3px rgba(0, 200, 150, 0.14) !important; }
+.pc-fx-follow.is-following:not(:disabled):hover { border-color: rgba(0, 200, 150, 0.5) !important; }
+
+/* Chips, tags, tabs */
+.pc-fx-chip { transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease; }
+.pc-fx-chip:not(.is-active):hover { border-color: rgba(0, 200, 150, 0.45) !important; transform: translateY(-1px); }
+.pc-fx-tag { transition: background-color 0.2s ease; }
+.pc-fx-tag:hover { background: rgba(0, 200, 150, 0.18) !important; }
+
+.pc-fx-tabs { position: relative; box-shadow: 0 4px 16px rgba(11, 31, 58, 0.05); }
+.pc-fx-tab { position: relative; isolation: isolate; transition: color 0.25s ease; }
+.pc-fx-tab-indicator {
+  position: absolute; inset: 0; border-radius: 100px; z-index: -1;
+  background: linear-gradient(135deg, #0B1F3A 0%, #12305A 100%);
+  box-shadow: 0 6px 16px rgba(11, 31, 58, 0.22), inset 0 0 0 1px rgba(0, 200, 150, 0.25);
+}
+.pc-fx-tab:not(:disabled):not(.is-active):hover { color: #00A277 !important; }
+
+/* Inputs (comments, composer, groups) */
+.pc-fx-input { transition: border-color 0.2s ease, box-shadow 0.2s ease; }
+.pc-fx-input:focus {
+  border-color: rgba(0, 200, 150, 0.6) !important;
+  box-shadow: 0 0 0 3px rgba(0, 200, 150, 0.15);
+}
+
+/* ---------- Entrance + live signals ----------------------------------- */
+.pc-fx-enter { animation: pcFxEnter 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes pcFxEnter {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+.pc-fx-live-dot { position: relative; display: inline-flex; }
+.pc-fx-live-dot::after {
+  content: ''; position: absolute; inset: 0; border-radius: 50%;
+  background: #00C896; animation: pcFxPulse 2s ease-out infinite;
+}
+@keyframes pcFxPulse {
+  0% { transform: scale(1); opacity: 0.55; }
+  100% { transform: scale(2.6); opacity: 0; }
+}
+
+.pc-fx-sparkle svg { animation: pcFxTwinkle 3.2s ease-in-out infinite; }
+@keyframes pcFxTwinkle {
+  0%, 100% { transform: rotate(0) scale(1); opacity: 1; }
+  50% { transform: rotate(12deg) scale(1.15); opacity: 0.8; }
+}
+
+/* ---------- Section backdrop (Home · Comunidad en vivo) --------------- */
+.pc-fx-section-decor {
+  position: absolute; inset: 0 0 auto 0; height: 340px; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 38% 55% at 30% 18%, rgba(0, 200, 150, 0.09), transparent 100%),
+    radial-gradient(ellipse 26% 40% at 78% 22%, rgba(212, 175, 55, 0.07), transparent 100%);
+}
+.pc-fx-section-decor::before {
+  content: ''; position: absolute; inset: 0;
+  background-image:
+    linear-gradient(rgba(11, 31, 58, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(11, 31, 58, 0.045) 1px, transparent 1px);
+  background-size: 48px 48px;
+  -webkit-mask-image: radial-gradient(ellipse 42% 60% at 34% 22%, #000 0%, transparent 100%);
+          mask-image: radial-gradient(ellipse 42% 60% at 34% 22%, #000 0%, transparent 100%);
+}
+.pc-fx-link {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-size: 0% 1px; background-position: 0 100%; background-repeat: no-repeat;
+  transition: background-size 0.35s ease, color 0.25s ease;
+  padding-bottom: 2px;
+}
+.pc-fx-link:hover { background-size: 100% 1px; color: #0B1F3A !important; }
+
+/* Logged-out composer banner — technological layer */
+.pc-fx-composer-banner { position: relative; overflow: hidden; isolation: isolate; }
+.pc-fx-composer-banner::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-image:
+    linear-gradient(rgba(0, 200, 150, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 200, 150, 0.07) 1px, transparent 1px);
+  background-size: 28px 28px;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 55%, #000 100%);
+          mask-image: linear-gradient(90deg, transparent 0%, #000 55%, #000 100%);
+}
+.pc-fx-composer-banner::after {
+  content: ''; position: absolute; z-index: -1; pointer-events: none;
+  width: 260px; height: 260px; right: -60px; top: -110px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(0, 200, 150, 0.28), transparent 65%);
+  animation: pcFxBreath 6s ease-in-out infinite;
+}
+@keyframes pcFxBreath {
+  0%, 100% { opacity: 0.7; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+
+/* ---------- Loading / error states ------------------------------------ */
+.pc-fx-skel {
+  background: linear-gradient(90deg, rgba(11, 31, 58, 0.05) 0px, rgba(0, 200, 150, 0.10) 60px, rgba(11, 31, 58, 0.05) 120px);
+  background-size: 240px 100%;
+  animation: pcFxShimmer 1.5s linear infinite;
+  border-radius: 6px;
+}
+@keyframes pcFxShimmer {
+  0% { background-position: -240px 0; }
+  100% { background-position: calc(240px + 100%) 0; }
+}
+.pc-fx-error {
+  display: flex; align-items: flex-start; gap: 0.6rem;
+  box-shadow: 0 6px 18px rgba(185, 28, 28, 0.06);
+}
+.pc-fx-end::before, .pc-fx-end::after {
+  content: ''; display: inline-block; vertical-align: middle;
+  width: 48px; height: 1px; margin: 0 0.75rem;
+  background: linear-gradient(90deg, transparent, rgba(0, 200, 150, 0.5));
+}
+.pc-fx-end::after { background: linear-gradient(90deg, rgba(0, 200, 150, 0.5), transparent); }
+@media (max-width: 560px) { .pc-fx-end::before, .pc-fx-end::after { display: none; } }
+
+/* ---------- Accessibility: reduced motion ------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  .pc-fx-card, .pc-fx-card-glow, .pc-fx-media img, .pc-fx-media-fill, .pc-fx-action, .pc-fx-action svg,
+  .pc-fx-btn, .pc-fx-chip, .pc-fx-reaction, .pc-fx-tab, .pc-fx-link { transition: none !important; }
+  .pc-fx-card--lift:hover, .pc-fx-card:hover .pc-fx-media img, .pc-fx-card:hover .pc-fx-media-fill, .pc-fx-action:not(:disabled):hover svg,
+  .pc-fx-btn:not(:disabled):hover, .pc-fx-chip:not(.is-active):hover, .pc-fx-reaction:hover { transform: none !important; }
+  .pc-fx-pop, .pc-fx-reaction, .pc-fx-enter, .pc-fx-live-dot::after, .pc-fx-sparkle svg,
+  .pc-fx-composer-banner::after, .pc-fx-skel { animation: none !important; }
+}
