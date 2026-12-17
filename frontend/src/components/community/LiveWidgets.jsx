@@ -15,9 +15,9 @@ const NAVY = '#0B1F3A';
 
 const STATUS_STYLE = {
   ACTIVE:         { bg: 'rgba(0,200,150,0.12)', color: '#00A277', label: 'LIVE' },
-  MOCK:           { bg: 'rgba(11,31,58,0.08)',  color: 'rgba(11,31,58,0.6)', label: 'DEMO' },
-  CONFIG_PENDING: { bg: 'rgba(245,158,11,0.14)', color: '#B45309', label: 'CONFIG' },
-  ERROR:          { bg: 'rgba(239,68,68,0.12)',  color: '#B91C1C', label: 'ERROR' },
+  MOCK:           { bg: 'rgba(11,31,58,0.08)',  color: 'rgba(11,31,58,0.6)', label: 'NO DISPONIBLE' },
+  CONFIG_PENDING: { bg: 'rgba(245,158,11,0.14)', color: '#B45309', label: 'PENDIENTE' },
+  ERROR:          { bg: 'rgba(239,68,68,0.12)',  color: '#B91C1C', label: 'NO DISPONIBLE' },
 };
 
 const StatusBadge = ({ status }) => {

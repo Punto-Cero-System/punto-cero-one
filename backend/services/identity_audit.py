@@ -585,18 +585,6 @@ def filter_metadata(metadata: Optional[Dict[str, Any]]) -> Dict[str, Any]:
         if str(key).lower() in ALLOWED_METADATA_KEYS
     }
 
-    """
-    Avisa de una fuga residual sin volcar la PII al log.
-
-    Deliberadamente NO registra los correos encontrados: el log suele ser más
-    accesible que la base (CI, agregadores) y sería un segundo vector de fuga.
-    """
-    import logging
-
-    logging.getLogger("punto_cero-api.identity_audit").error(
-        "identity_audit_pii_leak event_type=%s count=%d", event_type, len(leaked)
-    )
-
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Lectura (interno / verificación). Sin endpoint público.

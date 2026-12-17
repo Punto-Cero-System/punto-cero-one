@@ -1053,3 +1053,14 @@ Convertir el feed en una experiencia profesional tipo LinkedIn — jerarquía vi
 
 ### LoginCardOne (8-Aug-2026)
 - Componente portable `frontend/src/components/LoginCardOne.jsx` listo para copiar al Core (Punto Cero System): visual del login de One + consumo del AuthContext existente (JWT) + `navigate('/one')` tras login. Pendiente: el usuario lo integra en la página principal de System (VS Code) siguiendo el docstring del archivo.
+
+## 2026-12-17 — Fase Inteligencia e Integraciones (rama emergent/landing-pages-one)
+- New file intelligenceFx.css (pc-ix- classes, nothing global). Orbital background only on /ia (optional heroDecor prop in CategoryPage; the other pages are unchanged).
+- /ia: separate loading, connection error with retry, empty catalogue and empty filter states. AiToolCard and filter chips refined.
+- Hero slide 3 (12 verticals with their destinations unchanged), DiscoverySection and ExternalSourcesSection refined visually.
+- LiveWidgets: data shown only when status is ACTIVE; CONFIG_PENDING shows pending configuration; MOCK and ERROR show service unavailable; network failure shows an error with retry. YouTube no longer shows technical text.
+- Widgets.jsx: fake weather, markets, poll and courses removed. Weather uses the real integration; markets, poll and courses show "Fuente pendiente". Calendar and Upcoming events use /api/events (also EventsWidget in Mi Espacio).
+- #tools replaced: Asistente Legal links to puntocerolegal.com, Simulador links to /capital-strategy, Academia is disabled.
+- Tests: iteration_2 25/25 (APIs intercepted in the test browser only). Lint OK. Jest: coreLegalContext.test fails, pre-existing (Legal Identity, not touched).
+- Pending: MONGO_URL in preview; data source for markets, polls and courses; YouTube keys (YOUTUBE_API_KEY, YOUTUBE_DEFAULT_CHANNEL_ID); mobile header and bottom nav (older issue).
+- 2026-12-17 (authorized): groups_routes.get_group now identifies the viewer (`_viewer_id`); it used to fail with NameError. Removed unreachable leftover code from identity_audit.py. test_identity_audit: 68 passed.

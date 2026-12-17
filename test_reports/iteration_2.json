@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only check of the 'Inteligencia e Integraciones' phase, run logged out. Every /api/** call was mocked in the browser with page.route. 25 of 25 checks passed. /ia catalogue: loading skeletons with no empty flash, error state with a retry that re-sends the request (count went 2 to 3) and then recovers, empty catalogue, 2 cards with the correct external hrefs, category chip filtering, and exactly one .pc-ix-chip-indicator. Widgets: crypto ACTIVE shows data and the LIVE badge; weather CONFIG_PENDING hides 20°; fx MOCK hides 4.000; youtube CONFIG_PENDING shows 'Configuración pendiente' and no YOUTUBE_API_KEY text; youtube ACTIVE with no items shows the empty state. Events: event row links to /eventos, the error state's retry recovers to the empty state, and the Calendar shows '1 evento esta semana'. Also passed: pending widgets with no forbidden demo text, IA & Herramientas links, Home slide 3 (12 tiles), Discovery links and CTA, hero field only on /ia, no horizontal overflow on mobile, reduced motion, and no console errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "FX widget with MOCK status (/ia right panel)", "issues": ["The header badge still says 'DEMO' while the body says 'Servicio no disponible'. 'DEMO' tells the user there is demo data, which conflicts with the honest-state rule. Consider a 'NO DISPONIBLE' label for MOCK and ERROR, or hiding the badge when the state is not ACTIVE. Likewise, CONFIG_PENDING shows a 'CONFIG' badge, which is technical wording."]},
+      {"screen": "Header on mobile at 390px (/ia)", "issues": ["The Capital pill is cut off at the right edge of the header (only the icon and 'C' are visible), and the search placeholder is truncated. scrollWidth is still 390, so the page does not overflow; the header clips its content. This is probably older behaviour."]},
+      {"screen": "Mobile bottom nav at 390px", "issues": ["9 items are packed tightly: 'Mi Espacio' wraps to 2 lines and the labels 'Empleos', 'Empresas' and 'Comunidad' nearly touch. Cosmetic."]},
+      {"screen": "/ia 'Sigue explorando' strip (desktop)", "issues": ["The last chip, 'Comunidad', is cut off at the right edge of the strip because the strip scrolls horizontally. There is no fade or arrow to show that more chips exist."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: for non-ACTIVE states, align StatusBadge labels with the honest states (MOCK shows 'DEMO' next to 'Servicio no disponible')",
+    "Optional: fix the clipping of the mobile header (Capital pill) and the cramped labels in the mobile bottom nav"
+  ],
+  "critical_code_review_comments": [
+    "LiveWidgets StatusBadge falls back to MOCK styling ('DEMO') for any unknown status, and is also shown for MOCK. Under the honest-state rule, this label should not suggest that demo data exists.",
+    "RssLiveWidget: when ACTIVE with no items it shows plain text ('Sin ítems en el feed…'), while YouTube uses IntegrationState kind='empty'. The empty states are inconsistent.",
+    "AiPage.jsx lines 116-141 have broken indentation and an inline-styled empty block. It duplicates the IntegrationState styling and could reuse it with a reset button.",
+    "PrimarySlides.jsx is 877 lines, over the 700-line guideline. Consider splitting it into one file per slide.",
+    "RightWidgets SuggestedPeople calls fetch directly instead of going through feedService, and its '+ Seguir' button has no handler and no data-testid. This is a dead button, and older behaviour."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only, backend down in preview)", "frontend": "100% (25/25 checks)"},
+  "seed_data_creation": "None. All data was mocked in the browser through page.route.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Mock with page.route('**/api/**') and CORS headers: Access-Control-Allow-Origin is the page origin and Allow-Credentials is true. The bundle calls REACT_APP_BACKEND_URL, which is a different origin. Return 401 for /auth paths. On /ia, card testids are card-ai-{id} and the CTA is card-ai-open-{id}, so exclude ^card-ai-open when counting cards. Chip testids are ai-category-{lowercased label}. The weather state testid is live-widget-weather-state, and the weather widget lives in the left sidebar. The slider dot is pc-slider-primary-dot-2. The discovery-section links are news, video, jobs, companies, events and ai, plus the next-step CTA to /capital."
+}

@@ -163,6 +163,7 @@ async def list_groups(request: Request,
 async def get_group(group_id: str, request: Request,
                     session_token: Optional[str] = Cookie(default=None)):
     db = request.app.state.db
+    viewer_id = await _viewer_id(request, session_token)
     # OMEGA F0.8 — 404 if unknown, 403 if private and unrelated. Existence is
     # deliberately not confirmed to a stranger, so both are distinct codes.
     group, info = await load_visible_group(
