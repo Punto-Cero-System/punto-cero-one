@@ -10,6 +10,7 @@ import React, { useEffect, useState } from 'react';
 import { Compass } from 'lucide-react';
 import { contentSourcesService } from '../../services/feedService';
 import ContentCard from './cards/ContentCard';
+import './intelligenceFx.css';
 
 const NAVY = '#0B1F3A';
 
@@ -45,7 +46,7 @@ const ExternalSourcesSection = ({ type, title, subtitle, limit = 12, testid }) =
     <section data-testid={testid || `external-sources-${type}`}
       style={{ marginTop: '2rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <header style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
-        <span style={{
+        <span className="pc-ix-source-badge" style={{
           display: 'inline-flex', alignItems: 'center', gap: 5,
           padding: '0.28rem 0.65rem', borderRadius: 100,
           background: 'rgba(11,31,58,0.06)', color: NAVY,
@@ -75,7 +76,21 @@ const ExternalSourcesSection = ({ type, title, subtitle, limit = 12, testid }) =
         display: 'grid', gap: '1rem',
         gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
       }}>
-        {items.map((it, idx) => <ContentCard key={`${it.kind}-${it.id || idx}`} item={it} />)}
+        {loading && [0, 1, 2].map((i) => (
+          <div key={i} data-testid="external-sources-loading" aria-busy="true" style={{
+            background: '#FFFFFF', borderRadius: 16, border: '1px solid rgba(11,31,58,0.06)',
+            padding: '1rem', display: 'flex', flexDirection: 'column', gap: 9,
+          }}>
+            <div className="pc-ix-skel" style={{ width: '100%', height: 110, borderRadius: 12 }} />
+            <div className="pc-ix-skel" style={{ width: '70%', height: 13 }} />
+            <div className="pc-ix-skel" style={{ width: '90%', height: 10 }} />
+          </div>
+        ))}
+        {items.map((it, idx) => (
+          <div key={`${it.kind}-${it.id || idx}`} className="pc-ix-enter" style={{ animationDelay: `${Math.min(idx, 8) * 55}ms` }}>
+            <ContentCard item={it} />
+          </div>
+        ))}
       </div>
     </section>
   );

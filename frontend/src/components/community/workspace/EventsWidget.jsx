@@ -1,11 +1,12 @@
 import React from 'react';
-import { RightCard, EventRow } from './rightBlocks';
+import { RightCard } from './rightBlocks';
+import { UpcomingEvents } from '../RightWidgets';
 
+// Real source: /api/events (shared UpcomingEvents — no hard-coded events).
 const EventsWidget = () => (
   <RightCard title="Próximos eventos" icon="events" testid="workspace-widget-events"
     seeAllHref="/eventos" seeAllLabel="Ver todos los eventos">
-    <EventRow month="MAR" day="12" title="Investor Roundtable" hint="Bogotá · Presencial" />
-    <EventRow month="ABR" day="03" title="Legal Tech Latam" hint="Online · Gratis" />
+    <UpcomingEvents showSeeAll={false} />
   </RightCard>
 );
 export default EventsWidget;

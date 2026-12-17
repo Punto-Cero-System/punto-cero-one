@@ -8,8 +8,10 @@ import {
   CoursesWidget, LaunchesWidget, MarketplaceWidget,
 } from './Widgets';
 import {
-  CryptoLiveWidget, FxLiveWidget, WeatherLiveWidget, RssLiveWidget, YoutubeLiveWidget,
+  CryptoLiveWidget, FxLiveWidget, RssLiveWidget, YoutubeLiveWidget, IntegrationState,
 } from './LiveWidgets';
+import { eventService } from '../../services/platformService';
+import './intelligenceFx.css';
 import PresenceDot from './PresenceDot';
 import { feedService } from '../../services/feedService';
 import { useRealtime } from '../../contexts/RealtimeContext';
@@ -72,10 +74,9 @@ const RightWidgets = () => {
         <TrendRow n={4} label="#IAaplicada" meta="Casos reales" />
       </Widget>
 
-      {/* Eventos */}
+      {/* Eventos — real source: /api/events (same API as /eventos) */}
       <Widget title="Próximos eventos" icon="events">
-        <EventRow month="MAR" day="12" title="Investor Roundtable" hint="Bogotá · Presencial" />
-        <EventRow month="ABR" day="03" title="Legal Tech Latam" hint="Online · Gratis" />
+        <UpcomingEvents />
       </Widget>
 
       {/* Empresas */}
@@ -90,15 +91,15 @@ const RightWidgets = () => {
 
       {/* IA · Herramientas */}
       <Widget title="IA & Herramientas" icon="ai">
-        <ToolRow icon="ai" label="Asistente Legal (beta)" hint="Punto Cero Legal" />
-        <ToolRow icon="capital" label="Simulador de Capital" hint="Escenarios financieros" />
+        <ToolRow icon="ai" label="Asistente Legal (beta)" hint="Punto Cero Legal" href="https://puntocerolegal.com" external />
+        <ToolRow icon="capital" label="Simulador de Capital" hint="Escenarios financieros" to="/capital-strategy" />
         <ToolRow icon="learn" label="Academia" hint="Próximamente" />
       </Widget>
 
       {/* Integrated modules — fill any remaining space with life */}
       <CryptoLiveWidget />
       <FxLiveWidget />
-      <WeatherLiveWidget />
+      {/* Clima: shown once, in the left sidebar (WeatherWidget → live source) */}
       <YoutubeLiveWidget />
       <MarketsWidget />
       <AIOfTheDayWidget />
@@ -185,8 +186,62 @@ const TrendRow = ({ n, label, meta }) => (
   </a>
 );
 
-const EventRow = ({ month, day, title, hint }) => (
-  <div style={{
+/**
+ * UpcomingEvents — next events from the real Events API. Honest states:
+ * loading, connection error (with retry), no upcoming events.
+ */
+export const UpcomingEvents = ({ showSeeAll = true }) => {
+  const [state, setState] = useState({ loading: true, error: false, items: [] });
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    setState({ loading: true, error: false, items: [] });
+    eventService.list({ limit: 20 })
+      .then((d) => {
+        if (cancelled) return;
+        const now = Date.now();
+        const upcoming = (d.items || [])
+          .filter((e) => e.starts_at && new Date(e.starts_at).getTime() >= now)
+          .sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at))
+          .slice(0, 3);
+        setState({ loading: false, error: false, items: upcoming });
+      })
+      .catch(() => { if (!cancelled) setState({ loading: false, error: true, items: [] }); });
+    return () => { cancelled = true; };
+  }, [tick]);
+
+  if (state.loading) return <IntegrationState kind="loading" compact testid="upcoming-events-loading" />;
+  if (state.error) {
+    return <IntegrationState kind="error" compact testid="upcoming-events-error" onRetry={() => setTick((t) => t + 1)} />;
+  }
+  if (state.items.length === 0) {
+    return <IntegrationState kind="empty" compact testid="upcoming-events-empty" text="No hay eventos próximos publicados." />;
+  }
+  return (
+    <>
+      {state.items.map((e) => {
+        const d = new Date(e.starts_at);
+        return (
+          <EventRow key={e.id}
+            month={d.toLocaleString('es-CO', { month: 'short' }).replace('.', '').toUpperCase()}
+            day={String(d.getDate()).padStart(2, '0')}
+            title={e.title}
+            hint={e.location || ''}
+            to="/eventos" />
+        );
+      })}
+      {showSeeAll && <Link to="/eventos" data-testid="upcoming-events-see-all" className="pc-ix-row"
+        style={{ display: 'block', textAlign: 'center', marginTop: '0.4rem', padding: '0.35rem 0',
+                 fontSize: '0.72rem', fontWeight: 700, color: '#00A277', textDecoration: 'none' }}>
+        Ver todos los eventos →
+      </Link>}
+    </>
+  );
+};
+
+const EventRow = ({ month, day, title, hint, to }) => (
+  <Link to={to} className="pc-ix-row" data-testid="upcoming-event-row" style={{
+    textDecoration: 'none',
     display: 'flex', gap: '0.7rem', padding: '0.45rem 0',
     borderBottom: '1px solid rgba(11,31,58,0.05)', alignItems: 'center',
   }}>
@@ -201,9 +256,9 @@ const EventRow = ({ month, day, title, hint }) => (
     </div>
     <div style={{ minWidth: 0 }}>
       <div style={{ fontSize: '0.83rem', fontWeight: 600, color: NAVY, lineHeight: 1.3 }}>{title}</div>
-      <div style={{ fontSize: '0.68rem', color: 'rgba(11,31,58,0.5)' }}>{hint}</div>
+      {hint && <div style={{ fontSize: '0.68rem', color: 'rgba(11,31,58,0.5)' }}>{hint}</div>}
     </div>
-  </div>
+  </Link>
 );
 
 const CompanyRow = ({ tag, name, href, to, external }) => {
@@ -230,18 +285,31 @@ const CompanyRow = ({ tag, name, href, to, external }) => {
   );
 };
 
-const ToolRow = ({ icon, label, hint }) => (
-  <a href="#tools" style={{
-    display: 'flex', alignItems: 'center', gap: '0.6rem',
-    padding: '0.4rem 0', textDecoration: 'none',
-  }}>
-    <AppIcon name={icon} size={20} />
-    <div>
-      <div style={{ fontSize: '0.82rem', fontWeight: 600, color: NAVY }}>{label}</div>
-      <div style={{ fontSize: '0.66rem', color: 'rgba(11,31,58,0.5)' }}>{hint}</div>
-    </div>
-  </a>
-);
+/**
+ * ToolRow — real destination only. `to` = internal route, `href` = external
+ * site. Without a destination (e.g. "Próximamente") it renders as a
+ * non-interactive row instead of a dead link (the old `#tools` anchor).
+ */
+const ToolRow = ({ icon, label, hint, to, href, external }) => {
+  const style = { display: 'flex', alignItems: 'center', gap: '0.6rem', padding: '0.4rem 0.3rem', textDecoration: 'none' };
+  const content = (
+    <>
+      <AppIcon name={icon} size={20} />
+      <div>
+        <div style={{ fontSize: '0.82rem', fontWeight: 600, color: NAVY }}>{label}</div>
+        <div style={{ fontSize: '0.66rem', color: 'rgba(11,31,58,0.5)' }}>{hint}</div>
+      </div>
+    </>
+  );
+  if (to) return <Link to={to} className="pc-ix-row" style={style}>{content}</Link>;
+  if (href) {
+    return (
+      <a href={href} className="pc-ix-row" style={style}
+        {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{content}</a>
+    );
+  }
+  return <div className="pc-ix-row is-disabled" aria-disabled="true" style={style}>{content}</div>;
+};
 
 export default RightWidgets;
 

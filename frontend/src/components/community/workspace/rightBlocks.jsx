@@ -7,6 +7,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { TrendingUp } from 'lucide-react';
 import AppIcon from '../AppIcon';
+import '../intelligenceFx.css';
 
 const NAVY = '#0B1F3A';
 
@@ -102,15 +103,25 @@ export const CompanyRow = ({ tag, name, href, to, external }) => {
   );
 };
 
-export const ToolRow = ({ icon, label, hint }) => (
-  <a href="#tools" style={{
-    display: 'flex', alignItems: 'center', gap: '0.6rem',
-    padding: '0.4rem 0', textDecoration: 'none',
-  }}>
-    <AppIcon name={icon} size={20} />
-    <div>
-      <div style={{ fontSize: '0.82rem', fontWeight: 600, color: NAVY }}>{label}</div>
-      <div style={{ fontSize: '0.66rem', color: 'rgba(11,31,58,0.5)' }}>{hint}</div>
-    </div>
-  </a>
-);
+export const ToolRow = ({ icon, label, hint, to, href, external }) => {
+  // Real destination only (was a dead `#tools` anchor). No destination →
+  // non-interactive row (e.g. "Próximamente").
+  const style = { display: 'flex', alignItems: 'center', gap: '0.6rem', padding: '0.4rem 0.3rem', textDecoration: 'none' };
+  const content = (
+    <>
+      <AppIcon name={icon} size={20} />
+      <div>
+        <div style={{ fontSize: '0.82rem', fontWeight: 600, color: NAVY }}>{label}</div>
+        <div style={{ fontSize: '0.66rem', color: 'rgba(11,31,58,0.5)' }}>{hint}</div>
+      </div>
+    </>
+  );
+  if (to) return <Link to={to} className="pc-ix-row" style={style}>{content}</Link>;
+  if (href) {
+    return (
+      <a href={href} className="pc-ix-row" style={style}
+        {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{content}</a>
+    );
+  }
+  return <div className="pc-ix-row is-disabled" aria-disabled="true" style={style}>{content}</div>;
+};

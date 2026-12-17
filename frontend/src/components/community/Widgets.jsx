@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { CloudSun, TrendingUp, TrendingDown, Play, ArrowUpRight, Sparkles } from 'lucide-react';
+import { Play, ArrowUpRight, Sparkles } from 'lucide-react';
 import AppIcon from './AppIcon';
+import { WeatherLiveWidget, IntegrationState } from './LiveWidgets';
+import { eventService } from '../../services/platformService';
 
 const NAVY = '#0B1F3A';
 
@@ -60,47 +62,19 @@ export const ComingSoon = ({ label = 'Próximamente' }) => (
    Individual widgets (each compact — no giant blocks).
    --------------------------------------------------------------------------- */
 export const WeatherWidget = () => (
-  <WidgetCard title="Clima · LatAm" icon="travel" tint="#06B6D4">
-    <div style={{ display: 'flex', gap: '0.7rem', alignItems: 'center' }}>
-      <CloudSun size={30} color="#06B6D4" />
-      <div>
-        <div style={{ fontSize: '1.15rem', fontWeight: 700, color: NAVY, lineHeight: 1 }}>24°C</div>
-        <div style={{ fontSize: '0.68rem', color: 'rgba(11,31,58,0.55)' }}>Bogotá · Nublado</div>
-      </div>
-    </div>
-  </WidgetCard>
+  // Real source: /api/widgets/weather (OpenWeather) through the shared live
+  // widget — no hard-coded temperature or conditions.
+  <WeatherLiveWidget />
 );
 
-export const MarketsWidget = () => {
-  const rows = [
-    { t: 'BTC', v: '$67,240', d: 2.4 },
-    { t: 'USD/COP', v: '$3,910', d: -0.3 },
-    { t: 'S&P 500', v: '5,438', d: 0.8 },
-  ];
-  return (
-    <WidgetCard title="Mercados" icon="capital" tint="#D4AF37">
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-        {rows.map((r) => (
-          <div key={r.t} style={{
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            padding: '0.25rem 0',
-          }}>
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: NAVY }}>{r.t}</span>
-            <span style={{ fontSize: '0.75rem', color: 'rgba(11,31,58,0.75)' }}>{r.v}</span>
-            <span style={{
-              display: 'inline-flex', alignItems: 'center', gap: 3,
-              fontSize: '0.68rem', fontWeight: 700,
-              color: r.d >= 0 ? '#00C896' : '#EF4444',
-            }}>
-              {r.d >= 0 ? <TrendingUp size={11} /> : <TrendingDown size={11} />}
-              {Math.abs(r.d)}%
-            </span>
-          </div>
-        ))}
-      </div>
-    </WidgetCard>
-  );
-};
+export const MarketsWidget = () => (
+  // No verified source exists yet for stock indices (S&P 500…). Real crypto
+  // and FX quotes live in CryptoLiveWidget / FxLiveWidget.
+  <WidgetCard title="Mercados" icon="capital" tint="#D4AF37">
+    <IntegrationState kind="pending" compact testid="widget-markets-pending"
+      text="Los índices de mercado se mostrarán cuando exista una fuente de datos verificada." />
+  </WidgetCard>
+);
 
 export const AIOfTheDayWidget = () => (
   <WidgetCard title="IA del día" icon="ai" tint="#22D3EE">
@@ -118,7 +92,7 @@ export const AIOfTheDayWidget = () => (
         <Sparkles size={11} /> PROMPT DEL DÍA
       </div>
       <div style={{ fontSize: '0.8rem', color: NAVY, fontWeight: 600, lineHeight: 1.35 }}>
-        "Explica mi contrato en 3 puntos claros"
+        {'"Explica mi contrato en 3 puntos claros"'}
       </div>
       <div style={{ fontSize: '0.66rem', color: 'rgba(11,31,58,0.5)', marginTop: 4 }}>
         Ideal para PC Legal · Prueba con tu texto
@@ -127,42 +101,43 @@ export const AIOfTheDayWidget = () => (
   </WidgetCard>
 );
 
-export const PollWidget = () => {
-  const opts = [
-    { label: 'Legal', pct: 42 },
-    { label: 'Salud', pct: 21 },
-    { label: 'Empleos', pct: 18 },
-    { label: 'Otro', pct: 19 },
-  ];
-  return (
-    <WidgetCard title="Encuesta · Comunidad" icon="community" tint="#14B8A6">
-      <div style={{ fontSize: '0.78rem', fontWeight: 600, color: NAVY, marginBottom: '0.55rem' }}>
-        ¿Qué vertical quieres ver primero después de Legal?
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-        {opts.map((o) => (
-          <div key={o.label}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', color: NAVY, marginBottom: 2 }}>
-              <span>{o.label}</span><span style={{ fontWeight: 700 }}>{o.pct}%</span>
-            </div>
-            <div style={{ height: 4, background: 'rgba(11,31,58,0.06)', borderRadius: 100, overflow: 'hidden' }}>
-              <motion.div
-                initial={{ width: 0 }} whileInView={{ width: `${o.pct}%` }}
-                viewport={{ once: true }} transition={{ duration: 1, ease: 'easeOut' }}
-                style={{ height: '100%', background: 'linear-gradient(90deg, #14B8A6, #06B6D4)' }}
-              />
-            </div>
-          </div>
-        ))}
-      </div>
-    </WidgetCard>
-  );
-};
+export const PollWidget = () => (
+  // No polls service exists in the backend yet → no invented percentages.
+  <WidgetCard title="Encuesta · Comunidad" icon="community" tint="#14B8A6">
+    <IntegrationState kind="pending" compact testid="widget-poll-pending"
+      text="Las encuestas de la comunidad estarán disponibles cuando se active su servicio." />
+  </WidgetCard>
+);
 
 export const CalendarWidget = () => {
   const today = new Date();
   const day = today.getDate();
   const month = today.toLocaleDateString('es', { month: 'short' }).toUpperCase();
+  // Real source: /api/events — events starting in the next 7 days.
+  const [week, setWeek] = useState({ loading: true, error: false, items: [] });
+  useEffect(() => {
+    let cancelled = false;
+    eventService.list({ limit: 50 })
+      .then((d) => {
+        if (cancelled) return;
+        const now = Date.now();
+        const limit = now + 7 * 24 * 60 * 60 * 1000;
+        const items = (d.items || []).filter((e) => {
+          const t = e.starts_at ? new Date(e.starts_at).getTime() : NaN;
+          return t >= now && t <= limit;
+        });
+        setWeek({ loading: false, error: false, items });
+      })
+      .catch(() => { if (!cancelled) setWeek({ loading: false, error: true, items: [] }); });
+    return () => { cancelled = true; };
+  }, []);
+  const n = week.items.length;
+  const headline = week.loading ? 'Cargando eventos…'
+    : week.error ? 'Eventos no disponibles'
+    : n === 0 ? 'Sin eventos esta semana'
+    : `${n} ${n === 1 ? 'evento' : 'eventos'} esta semana`;
+  const detail = week.error ? 'No se pudo contactar con el servicio de eventos.'
+    : week.items.slice(0, 2).map((e) => e.title).join(' · ');
   return (
     <WidgetCard title="Calendario" icon="events" tint="#EC4899">
       <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
@@ -176,8 +151,11 @@ export const CalendarWidget = () => {
           <span style={{ fontSize: '1.05rem', fontWeight: 700, lineHeight: 1 }}>{day}</span>
         </div>
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: '0.78rem', fontWeight: 700, color: NAVY }}>2 eventos esta semana</div>
-          <div style={{ fontSize: '0.66rem', color: 'rgba(11,31,58,0.55)' }}>Roundtable · Legal Tech</div>
+          <Link to="/eventos" data-testid="calendar-week-events" className="pc-ix-row"
+            style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: NAVY, textDecoration: 'none' }}>
+            {headline}
+          </Link>
+          {detail && <div style={{ fontSize: '0.66rem', color: 'rgba(11,31,58,0.55)' }}>{detail}</div>}
         </div>
       </div>
     </WidgetCard>
@@ -205,27 +183,11 @@ export const PodcastWidget = () => (
 );
 
 export const CoursesWidget = () => (
+  // The Academy has no course catalogue yet ("Próximamente") → no invented courses.
   <WidgetCard title="Aprende · Cursos" icon="learn" tint="#A855F7">
-    <CourseRow title="IA aplicada a Legal" hint="4h · Gratis" tone="#A855F7" />
-    <CourseRow title="Fundraising 101" hint="2h · Introductorio" tone="#D4AF37" />
-    <ComingSoon label="Más cursos próximamente" />
+    <IntegrationState kind="pending" compact testid="widget-courses-pending"
+      text="La Academia todavía no tiene cursos publicados." />
   </WidgetCard>
-);
-
-const CourseRow = ({ title, hint, tone }) => (
-  <div style={{
-    display: 'flex', gap: '0.6rem', alignItems: 'center',
-    padding: '0.4rem 0', borderBottom: '1px solid rgba(11,31,58,0.05)',
-  }}>
-    <div style={{
-      width: 8, height: 8, borderRadius: '50%', background: tone, flexShrink: 0,
-      boxShadow: `0 0 6px ${tone}55`,
-    }} />
-    <div style={{ minWidth: 0 }}>
-      <div style={{ fontSize: '0.78rem', fontWeight: 600, color: NAVY }}>{title}</div>
-      <div style={{ fontSize: '0.66rem', color: 'rgba(11,31,58,0.55)' }}>{hint}</div>
-    </div>
-  </div>
 );
 
 export const LaunchesWidget = () => (

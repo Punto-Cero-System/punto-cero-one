@@ -25,7 +25,7 @@ const NAVY = '#0B1F3A';
  *   testid:     data-testid for the page container (e.g. "news-page").
  *   children:   center-column body.
  */
-const CategoryPage = ({ icon = 'community', eyebrow, title, subtitle, testid, children }) => {
+const CategoryPage = ({ icon = 'community', eyebrow, title, subtitle, testid, heroDecor, children }) => {
   // PUNTO 7 · Descubrimiento: cada vertical ofrece una salida hacia las demás.
   //
   // El módulo que se está viendo se deduce del `icon` que la página ya
@@ -44,7 +44,7 @@ const CategoryPage = ({ icon = 'community', eyebrow, title, subtitle, testid, ch
         style={{ paddingTop: '58px', background: '#F4F6FB', minHeight: '100vh' }}
       >
         <CommunityLayout
-          top={<CategoryHero icon={icon} eyebrow={eyebrow} title={title} subtitle={subtitle} />}
+          top={<CategoryHero icon={icon} eyebrow={eyebrow} title={title} subtitle={subtitle} decor={heroDecor} />}
           left={<LeftSidebar />}
           center={
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -60,7 +60,9 @@ const CategoryPage = ({ icon = 'community', eyebrow, title, subtitle, testid, ch
   );
 };
 
-const CategoryHero = ({ icon, eyebrow, title, subtitle }) => (
+// `decor` (optional) — decorative layer for a single page (only /ia uses it);
+// pages that don't pass it render exactly as before.
+const CategoryHero = ({ icon, eyebrow, title, subtitle, decor }) => (
   <motion.section
     initial={{ opacity: 0, y: 12 }}
     animate={{ opacity: 1, y: 0 }}
@@ -74,7 +76,8 @@ const CategoryHero = ({ icon, eyebrow, title, subtitle }) => (
       overflow: 'hidden',
     }}
   >
-    <div style={{ maxWidth: 1240, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
+    {decor}
+    <div style={{ maxWidth: 1240, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '0.8rem', position: 'relative', zIndex: 1 }}>
       <div style={{
         display: 'inline-flex', alignItems: 'center', gap: '0.55rem',
         padding: '0.4rem 0.85rem', borderRadius: 100,

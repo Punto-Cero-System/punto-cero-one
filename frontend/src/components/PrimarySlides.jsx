@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, ExternalLink, Globe, Layers, Users, Stethoscope, Smile, Brain, HeartPulse } from 'lucide-react';
 import AppIcon from './community/AppIcon';
 import useOrbitalField from './hero/useOrbitalField';
+import './community/intelligenceFx.css';
 
 /**
  * PrimarySlides — Punto Cero One's main slider content.
@@ -446,15 +447,19 @@ const Slide3Ecosystem = () => (
           <a href="#feed" {...primaryBtn}>Explorar verticales <Layers size={14} /></a>
         </CtaRow>
       </div>
-      <div className="pc-slide-visual" style={{
+      <div className="pc-slide-visual pc-ix-core-wrap" style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(4, 1fr)',
         gap: '0.65rem',
         maxWidth: 400,
         margin: '0 auto',
+        position: 'relative',
       }}>
-        {VERTICALS.map((v) => (
-          <div key={v.name} style={{
+        {/* Shared core behind the 12 verticals (decorative) */}
+        <span className="pc-ix-core" aria-hidden="true" />
+        {VERTICALS.map((v, i) => (
+          <div key={v.name} className="pc-ix-vtile" data-testid={`slide-vertical-${v.icon}`} style={{
+            animationDelay: `${0.45 + i * 0.05}s`,
             display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.35rem',
             padding: '0.85rem 0.5rem', borderRadius: 14,
             background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)',

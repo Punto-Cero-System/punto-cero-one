@@ -45,6 +45,7 @@ import { ArrowRight, Sparkles } from 'lucide-react';
 import AppIcon from './AppIcon';
 import { NAV_ITEMS } from '../Header';
 import { useCommunityAuth } from '../../contexts/CommunityAuthContext';
+import './intelligenceFx.css';
 
 const NAVY = '#0B1F3A';
 
@@ -125,6 +126,7 @@ const DiscoverySection = ({ compact = false, currentKey = null, heading }) => {
             key={item.key}
             to={item.to}
             data-testid={`discovery-${compact ? 'strip' : ''}${item.key}`}
+            className="pc-ix-disc"
             style={{
               display: 'flex', alignItems: 'center', gap: '0.7rem',
               padding: compact ? '0.6rem 0.7rem' : '0.9rem 1rem',
@@ -133,18 +135,10 @@ const DiscoverySection = ({ compact = false, currentKey = null, heading }) => {
               border: '1px solid rgba(11,31,58,0.06)',
               boxShadow: '0 4px 18px rgba(11,31,58,0.04)',
               textDecoration: 'none',
-              transition: 'transform .18s ease, box-shadow .18s ease',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.transform = 'translateY(-2px)';
-              e.currentTarget.style.boxShadow = '0 12px 30px rgba(11,31,58,0.10)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.transform = 'translateY(0)';
-              e.currentTarget.style.boxShadow = '0 4px 18px rgba(11,31,58,0.04)';
             }}
           >
-            <span style={{ display: 'inline-flex', flexShrink: 0 }}>
+            {/* Hover / focus states live in intelligenceFx.css (.pc-ix-disc) */}
+            <span className="pc-ix-disc-icon" style={{ display: 'inline-flex', flexShrink: 0 }}>
               <AppIcon name={item.icon} size={compact ? 22 : 30} />
             </span>
             <span style={{ flex: 1, minWidth: 0 }}>
@@ -167,6 +161,7 @@ const DiscoverySection = ({ compact = false, currentKey = null, heading }) => {
             </span>
             {!compact && <ArrowRight
               size={15}
+              className="pc-ix-disc-arrow"
               style={{ flexShrink: 0, color: 'rgba(11,31,58,0.3)' }}
             />}
           </Link>
@@ -179,6 +174,7 @@ const DiscoverySection = ({ compact = false, currentKey = null, heading }) => {
       {!isAuthed && (
         <div
           data-testid="discovery-next-step"
+          className="pc-ix-gate"
           style={{
             marginTop: '0.85rem', padding: '0.8rem 0.9rem', borderRadius: 14,
             background: 'linear-gradient(120deg, rgba(0,200,150,0.10), rgba(6,182,212,0.10))',
