@@ -27,7 +27,7 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useState,
 import { workspaceService } from '../services/workspaceService';
 import { buildPayloadFromPreset, getPreset } from '../services/workspacePresets';
 import { buildPayloadFromIdentity, getIdentity, resolveIdentity } from '../config/workspaceIdentity';
-import { useCommunityAuth } from './CommunityAuthContext';
+import { useAuth } from './AuthContext';
 
 /**
  * Identity of Mi Espacio is a UI preference (which recommended layout the
@@ -63,7 +63,7 @@ const DEFAULT_WORKSPACE = {
 const WorkspaceContext = createContext(null);
 
 export const WorkspaceProvider = ({ children }) => {
-  const { user } = useCommunityAuth();
+  const { user } = useAuth();
   const isAuthed = !!user && typeof user === 'object';
 
   const [workspace, setWorkspace] = useState(DEFAULT_WORKSPACE);
@@ -75,7 +75,7 @@ export const WorkspaceProvider = ({ children }) => {
 
   /* ---------- Load once we know the auth state ---------- */
   useEffect(() => {
-    if (user === undefined) return; // still resolving
+    if (user === null) return; // AuthProvider: null = aún verificando
     let cancelled = false;
     (async () => {
       try {
@@ -106,6 +106,13 @@ export const WorkspaceProvider = ({ children }) => {
             setDefaults(fallback);
             setWorkspace(fallback);
           }
+        }
+      } catch {
+        // El API de workspace falló (401, red...): caer al layout por defecto
+        // en vez de romper la pantalla.
+        if (!cancelled) {
+          skipNextSave.current = true;
+          setWorkspace(DEFAULT_WORKSPACE);
         }
       } finally {
         if (!cancelled) setReady(true);

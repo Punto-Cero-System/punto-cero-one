@@ -192,7 +192,9 @@ const JoinPage = () => {
             ...context,
             workspaces: { ...context?.workspaces, recommended: activation.target },
           };
-          navigate(resolveEntryPath(activatedContext), { replace: true });
+          const entryPath = resolveEntryPath(activatedContext);
+          if (entryPath && entryPath.startsWith('http')) { window.location.href = entryPath; return; }
+          navigate(entryPath, { replace: true });
           return;
         }
 
@@ -207,7 +209,10 @@ const JoinPage = () => {
           entitlementsResolved,
           fallbackPath: resolveEntryPath(context),
         });
-        if (entry) navigate(entry, { replace: true });
+        if (entry) {
+          if (entry.startsWith('http')) { window.location.href = entry; return; }
+          navigate(entry, { replace: true });
+        }
         
         
       } else if (mode === 'forgot') {

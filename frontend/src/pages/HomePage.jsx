@@ -9,8 +9,7 @@ import WorkspacePreview from '../components/community/WorkspacePreview';
 import WorkspaceDndProvider from '../components/community/workspace/WorkspaceDndProvider';
 import SlideCarousel from '../components/SlideCarousel';
 import { PRIMARY_SLIDES } from '../components/PrimarySlides';
-import { useCommunityAuth } from '../contexts/CommunityAuthContext';
-import OnboardingStepper from '../components/OnboardingStepper';
+import { useAuth } from '../contexts/AuthContext';
 
 const HOME_ONBOARDING_KEY = 'pc_onboarding_responses_v1';
 
@@ -19,64 +18,18 @@ const getOnboardingResponses = () => {
     const stored = sessionStorage.getItem(HOME_ONBOARDING_KEY);
     return stored ? JSON.parse(stored) : {};
   } catch { return {}; }
-};
-
-const saveOnboardingResponses = (responses) => {
-  try {
-    sessionStorage.setItem(HOME_ONBOARDING_KEY, JSON.stringify(responses));
-  } catch { /* ignore */ }
 };
 
 /**
- * HomePage — the entry point of Punto Cero One.
- *
- * FASE OMEGA · ETAPA 3 · PUNTO 2 — the Home stops being a launcher/dashboard
- * and becomes a community. The page is now composed as four explicit layers:
- *
- *     HomePage
- *       ├── PrimarySlides          (identity of the ecosystem)
- *       ├── CommunityFeedSection   (the living community — centre of activity)
- *       ├── DiscoverySection       (Noticias, Videos, Empleos, Empresas,
- *       │                           Eventos, IA)
- *       └── WorkspacePreview       (Mi Espacio, with all its widgets)
- *
- * That is the product journey the phase asked for:
- *     Usuario → Comunidad → Contenido → Interacción → Workspace
- *
- * GUARANTEES PRESERVED
- *   · FeedWidget stays registered in workspaceRegistry.jsx and still renders
- *     through WorkspacePanel (Mi Espacio, personal / professional / company
- *     workspaces) and MobileWorkspaceDrawer. Nothing was removed — the feed
- *     was PROMOTED, it now simply also has a primary slot on the Home.
- *   · No route was changed or created. Every link points to a pre-existing
- *     path.
- *   · Point 3 (Mi Espacio) is NOT part of this change: WorkspacePreview is a
- *     pure move of the previous three-column tree, its behaviour is unchanged.
- *
- * The sliders, the widget registry, the drag-and-drop provider and the mobile
- * drawer are all reused as-is.
+ * HomePage - the entry point of Punto Cero One.
+ * Community home: PrimarySlides, CommunityFeedSection, DiscoverySection
+ * and WorkspacePreview. No route was changed or created.
  */
-const HOME_ONBOARDING_KEY = 'pc_onboarding_responses_v1';
-
-const getOnboardingResponses = () => {
-  try {
-    const stored = sessionStorage.getItem(HOME_ONBOARDING_KEY);
-    return stored ? JSON.parse(stored) : {};
-  } catch { return {}; }
-};
-
-const saveOnboardingResponses = (responses) => {
-  try {
-    sessionStorage.setItem(HOME_ONBOARDING_KEY, JSON.stringify(responses));
-  } catch { /* ignore */ }
-};
-
 const HomePage = () => {
-  const { user } = useCommunityAuth();
+  const { user } = useAuth();
   const [editing, setEditing] = useState(false);
   const onboarding = getOnboardingResponses();
   const isAuthed = !!user && typeof user === 'object';
-  const onboardingComplete = !!onboarding.area && !!onboarding.interests && !!onboarding.objective;
 
   return (
     <>

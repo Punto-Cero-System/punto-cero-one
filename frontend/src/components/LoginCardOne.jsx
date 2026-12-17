@@ -375,7 +375,13 @@ const LoginCardOne = ({ redirectTo, onSuccess, ...viewProps }) => {
     const result = await login(email, password);
     if (typeof onSuccess === "function") await onSuccess(result);
     const path = routeFromContract(result?.accessContext, result?.systemContext);
-    if (path) navigate(path, { replace: true });
+    if (path) {
+      if (path.startsWith('http')) {
+        window.location.href = path;
+        return result;
+      }
+      navigate(path, { replace: true });
+    }
     return result;
   };
 
@@ -388,7 +394,11 @@ const LoginCardOne = ({ redirectTo, onSuccess, ...viewProps }) => {
       {...viewProps}
       user={user && typeof user === "object" ? user : null}
       onSubmitCredentials={handleSubmit}
-      onEnter={() => navigate(destinationFor(systemContext))}
+      onEnter={() => {
+        const dest = destinationFor(systemContext);
+        if (dest && dest.startsWith('http')) { window.location.href = dest; return; }
+        navigate(dest);
+      }}
     />
   );
 };

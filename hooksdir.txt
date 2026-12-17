@@ -1,0 +1,8 @@
+﻿
+FullName                                                                          
+--------                                                                          
+C:\Users\darwi\puntoceroone\punto-cero-one\frontend\src\hooks\use-toast.js        
+C:\Users\darwi\puntoceroone\punto-cero-one\frontend\src\hooks\useCommunityStats.js
+C:\Users\darwi\puntoceroone\punto-cero-one\frontend\src\hooks\useUserRegion.js    
+
+

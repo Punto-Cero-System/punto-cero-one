@@ -25,7 +25,11 @@ const AdminLoginPage = () => {
 
   // If already logged in, bounce to the right destination
   React.useEffect(() => {
-    if (user && user.role) navigate(destinationFor(), { replace: true });
+    if (user && user.role) {
+      const dest = destinationFor();
+      if (dest && dest.startsWith('http')) { window.location.href = dest; return; }
+      navigate(dest, { replace: true });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, navigate]);
 
@@ -35,7 +39,9 @@ const AdminLoginPage = () => {
     setLoading(true);
     try {
       const u = await login(email.trim().toLowerCase(), password);
-      navigate(destinationFor(u?.systemContext), { replace: true });
+      const dest = destinationFor(u?.systemContext);
+      if (dest && dest.startsWith('http')) { window.location.href = dest; return; }
+      navigate(dest, { replace: true });
     } catch (err) {
       setError(err.message || 'No se pudo iniciar sesión');
     } finally {

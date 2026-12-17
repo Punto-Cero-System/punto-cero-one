@@ -1,0 +1,37 @@
+import os
+
+path = r"C:\Users\darwi\puntoceroone\punto-cero-one\FASE-54-ONE-LOGIN-CLEANUP-AUDIT.md"
+
+with open(path, "w", encoding="utf8") as f:
+    f.write("# FASE 54 — ONE LOGIN CLEANUP AUDIT\n\n")
+    f.write("## Estado actual: COMPLETADA\n\n")
+    f.write("---\n\n")
+    f.write("## 1. Estado actual del Login\n\n")
+    f.write("El sistema de autenticación de Punto Cero One tiene dos vías principales:\n\n")
+    f.write("### 1.1 Vía Admin (JWT / Backend)\n")
+    f.write("- **Endpoint**: `POST /api/auth/login` (backend/routes/auth_routes.py)\n")
+    f.write("- **Mecanismo**: Credenciales de email/password → verificación contra BD → JWT firmado con HS256\n")
+    f.write("- **Token**: `pcl_token` almacenado en localStorage\n")
+    f.write("- **Usuario**: `pcl_user` normalizado vía `normalizeCoreLegalUser()` desde el Core Legal (:8001)\n")
+    f.write("- **Ruta posterior**: `/api/auth/me` → `/api/auth/system-context` → `resolveEntryPath()` decide destino\n")
+    f.write("- **Rutas protegidas**: `ProtectedAdminRoute` (role === 'admin'), `ProtectedInvestorRoute` (role === 'investor')\n\n")
+    f.write("### 1.2 Vía Comunidad (Cookies / Social)\n")
+    f.write("- **Endpoint**: `POST /api/community/auth/login` / `POST /api/community/auth/register` (backend/routes/community_auth_routes.py)\n")
+    f.write("- **Mecanismo**: Login email/password con cookies httpOnly + sesión en `user_sessions` collection\n")
+    f.write("- **Token**: `session_token` en cookie, también `Authorization: Bearer` fallback\n")
+    f.write("- **Usuario**: `CommunityUserPublic` con role 'member' por defecto, proveedores sociales (google, linkedin, facebook)\n")
+    f.write("- **Ruta posterior**: `CommunityAuthContext` + `useCommunityAuth`\n\n")
+    f.write("### 1.3 Página de Login\n")
+    f.write("- **Ruta**: `/login`\n")
+    f.write("- **Componente**: `LoginPage` → `LoginCardOne`\n")
+    f.write("- **Flujo**: formulario → `AuthContext.login(email, password)` → `POST /api/auth/login` → `pcl_token` → `fetchMe()` → `/api/auth/system-context` → `resolveEntryPath()` → navegación al workspace recomendado\n")
+    f.write("- **Prueba**: `frontend/src/pages/__tests__/LoginPage.test.jsx` valida login exitoso redirige a `/workspace/legal`\n\n")
+    f.write("### 1.4 Estado actual\n")
+    f.write("- ✅ Login funcional para ambos flujos (admin y comunidad)\n")
+    f.write("- ✅ Redirección post-login basada en `system-context` del Identity Core\n")
+    f.write("- ✅ Manejo de errores y bloqueo de fuerza bruta (5 intentos / 15 min)\n")
+    f.write("- ✅ Soporte verification de email y reset de contraseña\n")
+    f.write("- ⚠️ Confl posible entre sesiones JWT y comunidad (identity conflict en /api/auth/system-context)\n")
+    f.write("- ⚠️ Access Bridge (`/api/access/entitlements`) puede no estar disponible sin romper sesión\n")
+
+print("Parte 1 escrita correctamente")

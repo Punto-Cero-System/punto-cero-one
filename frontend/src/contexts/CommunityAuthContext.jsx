@@ -49,8 +49,18 @@ export const CommunityAuthProvider = ({ children }) => {
   );
 };
 
+// Valor inerte cuando no hay CommunityAuthProvider montado (Login Universal
+// email/password). Evita que los componentes revienten al desestructurar.
+// user: null = "sin sesión de comunidad".
+const INERT_COMMUNITY_AUTH = {
+  user: null,
+  refresh: async () => null,
+  setUserFromCallback: () => {},
+  logout: async () => {},
+};
+
 export const useCommunityAuth = () => {
   const ctx = useContext(CommunityAuthContext);
-  if (!ctx) throw new Error('useCommunityAuth must be used within CommunityAuthProvider');
+  if (!ctx) return INERT_COMMUNITY_AUTH;
   return ctx;
 };

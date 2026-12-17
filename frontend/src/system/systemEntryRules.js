@@ -141,12 +141,16 @@ export const resolveEntryPath = (systemContext, options = {}) => {
   if (isAdmin) return SYSTEM_ROUTES.admin;
   if (!systemContext) return SYSTEM_ROUTES.community;
 
-  // El Core Legal (:8001) entrega el workspace YA resuelto en `path`; es la
-  // autoridad maxima del destino. Si viene, se navega ahi sin recalcular y
-  // NUNCA se cae a comunidad cuando el Core Legal resolvio una vertical.
-  if (typeof systemContext.path === 'string' && systemContext.path.startsWith('/')) {
-    return systemContext.path;
+  const legalUrl = process.env.REACT_APP_LEGAL_WORKSPACE_URL;
+  if (legalUrl) {
+    const token = typeof window !== 'undefined' && localStorage.getItem('pcl_token');
+    if (token) {
+      const origin = typeof window !== 'undefined' ? encodeURIComponent(window.location.origin) : '';
+      return `${legalUrl}/workspace#pcl_auth=${token}&pcl_origin=${origin}`;
+    }
+    return `${legalUrl}/workspace`;
   }
+
   return resolveWorkspacePath(systemContext);
 };
 

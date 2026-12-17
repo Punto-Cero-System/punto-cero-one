@@ -1,0 +1,8 @@
+﻿
+FullName                                                                           
+--------                                                                           
+C:\Users\darwi\puntoceroone\punto-cero-one\frontend\src\config\workspaceIdentity.js
+C:\Users\darwi\puntoceroone\punto-cero-one\frontend\src\config\workspaceSpaces.js  
+C:\Users\darwi\puntoceroone\punto-cero-one\frontend\src\config\workspaceTaxonomy.js
+
+

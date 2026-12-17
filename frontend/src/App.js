@@ -17,10 +17,10 @@ import InvestorSetupPage from './pages/InvestorSetupPage';
 import InvestorPortalPage from './pages/InvestorPortalPage';
 import AdminLoginPage from './pages/AdminLoginPage';
 import LoginPage from './pages/LoginPage';
-  // FASE OMEGA / ETAPA 1: el Launcher heredado (WorkspaceGatewayPage) y
-  // SystemEntry se eliminaron por ser codigo muerto (sin ruta y sin importacion
-  // en producción). El login de One (pages/JoinPage.jsx) es el único punto de
-  // autenticacion: consume el Identity Core y resuelve el destino.
+// FASE OMEGA / ETAPA 1: el Launcher heredado (WorkspaceGatewayPage) y
+// SystemEntry se eliminaron por ser codigo muerto (sin ruta y sin importacion
+// en producción). El login de One (pages/JoinPage.jsx) es el único punto de
+// autenticacion: consume el Identity Core y resuelve el destino.
 import WorkspaceSpacePlaceholderPage from './pages/WorkspaceSpacePlaceholderPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
 import AdminDocumentsPage from './pages/AdminDocumentsPage';
@@ -47,15 +47,18 @@ import HashtagPage from './pages/HashtagPage';
 import MiEspacioConfigPage from './pages/MiEspacioConfigPage';
 import ProfileCustomizePage from './pages/ProfileCustomizePage';
 import MobileBottomNav from './components/community/MobileBottomNav';
+import { AuthProvider } from './contexts/AuthContext';
+import { RealtimeProvider } from './contexts/RealtimeContext';
+import { WorkspaceProvider } from './contexts/WorkspaceContext';
+import { UIPreferencesProvider } from './contexts/UIPreferencesContext';
+
 // WelcomeModal is only ever shown once per user (right after registration).
 // Lazy-load it so its canvas-confetti + framer-motion deps stay out of the
 // initial bundle for everyone else.
 const WelcomeModal = React.lazy(() => import('./components/community/WelcomeModal'));
-import { AuthProvider } from './contexts/AuthContext';
-import { CommunityAuthProvider } from './contexts/CommunityAuthContext';
-import { RealtimeProvider } from './contexts/RealtimeContext';
-import { WorkspaceProvider } from './contexts/WorkspaceContext';
-import { UIPreferencesProvider } from './contexts/UIPreferencesContext';
+
+// CommunityAuthProvider: ya no se monta en el árbol principal.
+// El flujo Login Universal (email/password) usa AuthProvider como única autoridad.
 
 function App() {
   useEffect(() => {
@@ -88,19 +91,17 @@ function App() {
     <div className="App">
       <BrowserRouter>
         <AuthProvider>
-          <CommunityAuthProvider>
-            <UIPreferencesProvider>
-              <RealtimeProvider>
-                <WorkspaceProvider>
-                  <AppRouter />
-                  <MobileBottomNav />
-                  <React.Suspense fallback={null}>
-                    <WelcomeModal />
-                  </React.Suspense>
-                </WorkspaceProvider>
-              </RealtimeProvider>
-            </UIPreferencesProvider>
-          </CommunityAuthProvider>
+          <UIPreferencesProvider>
+            <RealtimeProvider>
+              <WorkspaceProvider>
+                <AppRouter />
+                <MobileBottomNav />
+                <React.Suspense fallback={null}>
+                  <WelcomeModal />
+                </React.Suspense>
+              </WorkspaceProvider>
+            </RealtimeProvider>
+          </UIPreferencesProvider>
         </AuthProvider>
       </BrowserRouter>
     </div>
