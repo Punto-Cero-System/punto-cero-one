@@ -20,6 +20,7 @@ from datetime import datetime, timezone, timedelta
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Request, Response, Cookie, Header
+from services.community_deps import bearer_token, resolve_user, resolve_user_from
 from pydantic import BaseModel, ConfigDict, Field, EmailStr
 
 from auth import hash_password, verify_password
@@ -496,6 +497,11 @@ async def _get_current_user(request: Request, cookie_val: Optional[str], auth_he
     db = request.app.state.db
     session = await db.user_sessions.find_one({"session_token": token}, {"_id": 0})
     if not session:
+        # Login Universal: el mismo usuario identificado por su JWT de sistema.
+        for candidate in (cookie_val, bearer_token(auth_header)):
+            jwt_user = await resolve_user(db, candidate)
+            if jwt_user:
+                return jwt_user
         raise HTTPException(status_code=401, detail="Sesión no encontrada")
     try:
         expires_at = parse_expires_at(session.get("expires_at"))
@@ -996,9 +1002,7 @@ async def send_verification(
     user = None
     token_str = _extract_token(session_token, authorization)
     if token_str:
-        sess = await db.user_sessions.find_one({"session_token": token_str}, {"_id": 0})
-        if sess:
-            user = await db.users.find_one({"id": sess["user_id"]}, {"_id": 0})
+        user = await resolve_user_from(db, session_token, authorization, {"_id": 0})
     if user is None and payload.email:
         user = await db.users.find_one({"email": str(payload.email).lower().strip()}, {"_id": 0})
 

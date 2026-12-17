@@ -30,7 +30,7 @@ from typing import Optional, Literal
 from fastapi import APIRouter, Cookie, Depends, File, Header, HTTPException, Query, Request, UploadFile
 from pydantic import BaseModel, Field
 
-from services.community_deps import require_current_user
+from services.community_deps import require_current_user, resolve_user_from
 from services.group_permissions import DENIED, load_visible_group, visible_filter
 from services.notifications import dispatch as dispatch_notif
 from services.notification_fanout import fanout_to_group_members
@@ -132,11 +132,9 @@ async def create_group(payload: GroupCreate, request: Request,
 
 
 async def _viewer_id(request: Request, session_token: Optional[str]) -> Optional[str]:
-    if not session_token:
-        return None
-    s = await request.app.state.db.user_sessions.find_one(
-        {"session_token": session_token}, {"_id": 0, "user_id": 1})
-    return s.get("user_id") if s else None
+    u = await resolve_user_from(
+        request.app.state.db, session_token, request.headers.get("authorization"), {"_id": 0, "id": 1})
+    return u.get("id") if u else None
 
 
 @router.get("")

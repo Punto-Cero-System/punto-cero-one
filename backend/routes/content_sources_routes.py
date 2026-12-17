@@ -25,6 +25,7 @@ import re
 from typing import Optional
 
 from fastapi import APIRouter, Cookie, Header, Query, Request
+from services.community_deps import resolve_user_from
 
 from services.content_sources import (
     list_ai_tools, list_videos, list_by_type,
@@ -77,13 +78,8 @@ def _country_from_headers(accept_language: str | None,
 
 
 async def _viewer(request: Request, session_token: Optional[str]) -> Optional[dict]:
-    if not session_token:
-        return None
-    db = request.app.state.db
-    s = await db.user_sessions.find_one({"session_token": session_token}, {"_id": 0})
-    if not s:
-        return None
-    return await db.users.find_one({"id": s["user_id"]}, {"_id": 0, "password_hash": 0})
+    return await resolve_user_from(
+        request.app.state.db, session_token, request.headers.get("authorization"))
 
 
 # ---------------------------------------------------------------------------

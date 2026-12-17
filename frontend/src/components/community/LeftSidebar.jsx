@@ -4,6 +4,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, ArrowRight, Compass, Users, Building2, Scale, Gauge, TrendingUp, ChevronDown } from 'lucide-react';
 import AppIcon from './AppIcon';
 import { WeatherWidget, CalendarWidget, PodcastWidget, CompaniesShoutout } from './Widgets';
+import { NetworkCounts, MyActivityBlock, GroupsBlock, VerticalsBlock } from './LeftSidebarNetwork';
+import './communityFx.css';
 import { useCommunityAuth } from '../../contexts/CommunityAuthContext';
 
 const NAVY = '#0B1F3A';
@@ -115,11 +117,12 @@ const LeftSidebar = () => {
             }}>{isAuthed ? (user.name || user.email || '0').charAt(0).toUpperCase() : '0'}</div>
           )}
           <div data-testid="left-sidebar-name" style={{ marginTop: '0.6rem', fontWeight: 700, fontSize: '0.95rem', color: NAVY }}>
-            {isAuthed ? user.name : 'Bienvenido a Punto Cero One'}
+            {isAuthed ? <Link to={`/u/${user.id}`} className="pc-fx-author" style={{ color: NAVY, textDecoration: 'none' }}>{user.name}</Link> : 'Bienvenido a Punto Cero One'}
           </div>
           <div style={{ fontSize: '0.75rem', color: 'rgba(11,31,58,0.55)', marginTop: '0.15rem' }}>
             {isAuthed ? (user.headline || user.email) : 'Todo empieza aquí'}
           </div>
+          {isAuthed && <NetworkCounts userId={user.id} />}
           {!isAuthed && (
             <Link
               to="/join"
@@ -138,27 +141,21 @@ const LeftSidebar = () => {
         </div>
       </div>
 
-      {/* Actividad */}
-      <SidebarBlock title="Actividad">
-        <ActivityRow label="Publicaciones" value="—" />
-        <ActivityRow label="Impresiones" value="—" />
-        <ActivityRow label="Conexiones" value="—" />
-      </SidebarBlock>
+      {/* Actividad — accesos reales del usuario */}
+      {isAuthed && <MyActivityBlock user={user} />}
 
       {/* Conoce Punto Cero — mega-menú relocalizado desde el header */}
       <ConoceSidebarBlock />
 
-      {/* Grupos */}
-      <SidebarBlock title="Grupos">
-        <GroupRow icon="legal" label="Legal Latam" hint="1.2k activos" />
-        <GroupRow icon="capital" label="Fundadores & inversión" hint="Comunidad privada" />
-        <GroupRow icon="ai" label="IA aplicada" hint="Nuevo · abierto" />
-      </SidebarBlock>
+      {/* Grupos — /api/groups */}
+      <GroupsBlock isAuthed={isAuthed} />
+
+      <VerticalsBlock />
 
       {/* Accesos rápidos */}
       <SidebarBlock title="Accesos rápidos">
-        <QuickLink icon="home" label="Inicio" href="#top" />
-        <QuickLink icon="community" label="Comunidad" href="#feed" />
+        <QuickLink icon="home" label="Inicio" to="/" />
+        <QuickLink icon="community" label="Comunidad" to="/comunidad" />
         <QuickLink icon="capital" label="Capital" to="/capital" />
         <QuickLink icon="legal" label="Punto Cero Legal" href="https://puntocerolegal.com" external />
       </SidebarBlock>
@@ -187,30 +184,6 @@ const SidebarBlock = ({ title, children }) => (
       {children}
     </div>
   </div>
-);
-
-const ActivityRow = ({ label, value }) => (
-  <div style={{
-    display: 'flex', justifyContent: 'space-between',
-    padding: '0.35rem 0', fontSize: '0.82rem',
-  }}>
-    <span style={{ color: 'rgba(11,31,58,0.7)' }}>{label}</span>
-    <span style={{ color: NAVY, fontWeight: 700 }}>{value}</span>
-  </div>
-);
-
-const GroupRow = ({ icon, label, hint }) => (
-  <motion.a whileHover={{ x: 2 }} href="#groups" style={{
-    display: 'flex', alignItems: 'center', gap: '0.7rem',
-    padding: '0.45rem 0', textDecoration: 'none',
-    color: NAVY,
-  }}>
-    <AppIcon name={icon} size={22} />
-    <div style={{ display: 'flex', flexDirection: 'column' }}>
-      <span style={{ fontSize: '0.83rem', fontWeight: 600 }}>{label}</span>
-      <span style={{ fontSize: '0.68rem', color: 'rgba(11,31,58,0.5)' }}>{hint}</span>
-    </div>
-  </motion.a>
 );
 
 const QuickLink = ({ icon, label, href, to, external }) => {

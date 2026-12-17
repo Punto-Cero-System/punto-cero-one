@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import EmptyState from '../components/EmptyState';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 
 
 import { motion } from 'framer-motion';
@@ -12,19 +12,31 @@ import { groupsService } from '../services/feedService';
 // que ya usan company/hashtag, con entity_type="group". No hay servicio nuevo.
 import FollowButton from '../components/community/FollowButton';
 import '../components/community/communityFx.css';
+import CommunityFeedSection from '../components/community/CommunityFeedSection';
+import ChatDock from '../components/community/chat/ChatDock';
+import { MobileNetworkStrip } from '../components/community/LeftSidebarNetwork';
+import { IntegrationState } from '../components/community/LiveWidgets';
 
 const CommunityPage = () => {
   const { user } = useCommunityAuth();
   const isAuthed = !!user && typeof user === 'object';
-  const [groups, setGroups] = useState([]);
+  const [groups, setGroups] = useState(null);
+  const [groupsError, setGroupsError] = useState(false);
+  const [params, setParams] = useSearchParams();
   const [categories, setCategories] = useState([]);
   const [activeCat, setActiveCat] = useState(null);
   const [creatorOpen, setCreatorOpen] = useState(false);
-  const [detailOpen, setDetailOpen] = useState(null);
+  const detailOpen = params.get('grupo');
+  const setDetailOpen = (id) => setParams((p) => {
+    const next = new URLSearchParams(p);
+    if (id) next.set('grupo', id); else next.delete('grupo');
+    return next;
+  });
 
   const load = useCallback(() => {
+    setGroupsError(false);
     groupsService.list({ category: activeCat || undefined }).then((d) => setGroups(d.items || []))
-      .catch(() => setGroups([]));
+      .catch(() => { setGroupsError(true); setGroups([]); });
   }, [activeCat]);
 
   useEffect(() => {
@@ -48,6 +60,7 @@ const CommunityPage = () => {
       subtitle="Grupos por vertical, país y disciplina. Únete o crea el tuyo."
       testid="community-page"
     >
+      <MobileNetworkStrip user={user} />
       <div style={{
         display: 'flex', gap: '0.65rem', flexWrap: 'wrap', alignItems: 'center',
         marginBottom: '1rem',
@@ -76,7 +89,10 @@ const CommunityPage = () => {
         gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
         gap: '1rem',
       }}>
-        {groups.map((g, idx) => (
+        {groups === null && [0, 1, 2].map((i) => (
+          <div key={i} className="pc-fx-skel" style={{ height: 210, borderRadius: 16 }} data-testid="community-groups-loading" />
+        ))}
+        {(groups || []).map((g, idx) => (
           <motion.article key={g.id}
             initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, delay: idx * 0.03 }}
@@ -167,7 +183,11 @@ const CommunityPage = () => {
         ))}
       </div>
 
-      {groups.length === 0 && (
+      {groupsError && (
+        <IntegrationState kind="error" testid="community-groups-error" onRetry={load}
+          text="No se pudieron cargar los grupos. Comprueba tu conexión e inténtalo de nuevo." />
+      )}
+      {!groupsError && groups?.length === 0 && (
         <EmptyState
           testid="community-empty"
           icon="groups"
@@ -188,6 +208,10 @@ const CommunityPage = () => {
       {detailOpen && (
         <GroupDetail groupId={detailOpen} onClose={() => setDetailOpen(null)} onChanged={load} />
       )}
+
+      {/* Mismo feed que Home: misma API, mismas reglas y la misma fuente de datos. */}
+      <CommunityFeedSection embedded hideSeeAll />
+      <ChatDock />
     </CategoryPage>
   );
 };
@@ -276,7 +300,8 @@ const GroupDetail = ({ groupId, onClose, onChanged }) => {
     setGroup(g); setMembers(m.items || []); setPosts(p.items || []);
   }, [groupId]);
 
-  useEffect(() => { reload().catch(() => {}); }, [reload]);
+  const [loadError, setLoadError] = useState(false);
+  useEffect(() => { reload().catch(() => setLoadError(true)); }, [reload]);
 
   const join = async () => { await groupsService.join(groupId); await reload(); onChanged?.(); };
   const leave = async () => {
@@ -300,7 +325,27 @@ const GroupDetail = ({ groupId, onClose, onChanged }) => {
     finally { setBusy(false); }
   };
 
-  if (!group) return null;
+  if (!group) {
+    if (!loadError) return null;
+    return (
+      <div onClick={onClose} data-testid="group-detail-backdrop" style={{
+        position: 'fixed', inset: 0, background: 'rgba(10,15,28,0.7)', backdropFilter: 'blur(6px)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 200, padding: '1.5rem',
+      }}>
+        <div onClick={(e) => e.stopPropagation()} data-testid="group-detail-error" role="alertdialog"
+          style={{ width: 'min(420px, 100%)', background: '#FFFFFF', borderRadius: 16, padding: '1.4rem', textAlign: 'center' }}>
+          <div style={{ fontWeight: 800, color: NAVY, marginBottom: 6 }}>No se pudo abrir este grupo</div>
+          <div style={{ fontSize: '0.82rem', color: 'rgba(11,31,58,0.6)', marginBottom: 14 }}>
+            Puede que ya no exista o que no tengas acceso.
+          </div>
+          <button onClick={onClose} data-testid="group-detail-error-close" className="pc-fx-btn"
+            style={{ padding: '0.5rem 1.1rem', borderRadius: 100, background: NAVY, color: '#FFFFFF', border: 'none', fontWeight: 700, cursor: 'pointer' }}>
+            Cerrar
+          </button>
+        </div>
+      </div>
+    );
+  }
   return (
     <div onClick={onClose} data-testid="group-detail-backdrop" style={{
       position: 'fixed', inset: 0, background: 'rgba(10,15,28,0.7)', backdropFilter: 'blur(6px)',

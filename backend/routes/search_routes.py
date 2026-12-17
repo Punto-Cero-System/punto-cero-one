@@ -23,13 +23,13 @@ from services.discovery.regional import regional_sort, normalize_country, LATAM_
 # endpoints que leen `posts` coinciden por construcción y no pueden divergir.
 from services.feed_visibility import _visibility_clause, _viewer_group_ids
 
-#: `current_user_or_none` es el resolver de sesión ya consolidado del proyecto
+#: `current_member_or_none` es el resolver de sesión ya consolidado del proyecto
 #: (`services.community_deps`), el mismo que usa `feed_routes`: cookie
 #: `session_token`, fallback `Authorization: Bearer`, y validación de `expires_at`.
 #: Se reutiliza en lugar de reimplementarlo. `_viewer_country` NO se toca: sigue
 #: resolviendo el país exactamente igual, porque su precedencia (override →
 #: sesión → headers) es parte del contrato de búsqueda pública.
-from services.community_deps import current_user_or_none
+from services.community_deps import current_member_or_none, resolve_user_from
 
 
 router = APIRouter(prefix="/api/search", tags=["search"])
@@ -41,17 +41,9 @@ async def _viewer_country(db, request: Request,
                           override: Optional[str]) -> Optional[str]:
     if override:
         return normalize_country(override)
-    token = None
-    if session_token:
-        token = session_token
-    elif authorization and authorization.lower().startswith("bearer "):
-        token = authorization.split(" ", 1)[1].strip()
-    if token:
-        s = await db.user_sessions.find_one({"session_token": token}, {"_id": 0, "user_id": 1})
-        if s:
-            u = await db.users.find_one({"id": s["user_id"]}, {"_id": 0, "country": 1})
-            if u and u.get("country"):
-                return normalize_country(u["country"])
+    u = await resolve_user_from(db, session_token, authorization, {"_id": 0, "country": 1})
+    if u and u.get("country"):
+        return normalize_country(u["country"])
     hdr = request.headers.get("x-region-country")
     if hdr:
         return normalize_country(hdr)
@@ -151,7 +143,7 @@ async def search(
         #
         # El `$or` de la búsqueda se conserva: se fusiona la cláusula en una
         # `$and` implícita por claves distintas, no se sobrescribe nada.
-        viewer_user = await current_user_or_none(request)
+        viewer_user = await current_member_or_none(request)
         post_query: dict = {
             "status": "published",
             "$or": [{"body": _regex(q)}, {"hashtags": q.lower().lstrip("#")}],

@@ -48,6 +48,7 @@ import MiEspacioConfigPage from './pages/MiEspacioConfigPage';
 import ProfileCustomizePage from './pages/ProfileCustomizePage';
 import MobileBottomNav from './components/community/MobileBottomNav';
 import { AuthProvider } from './contexts/AuthContext';
+import { CommunityAuthProvider } from './contexts/CommunityAuthContext';
 import { RealtimeProvider } from './contexts/RealtimeContext';
 import { WorkspaceProvider } from './contexts/WorkspaceContext';
 import { UIPreferencesProvider } from './contexts/UIPreferencesContext';
@@ -57,8 +58,8 @@ import { UIPreferencesProvider } from './contexts/UIPreferencesContext';
 // initial bundle for everyone else.
 const WelcomeModal = React.lazy(() => import('./components/community/WelcomeModal'));
 
-// CommunityAuthProvider: ya no se monta en el árbol principal.
-// El flujo Login Universal (email/password) usa AuthProvider como única autoridad.
+// CommunityAuthProvider refleja en la capa social al usuario del Login
+// Universal (AuthProvider sigue siendo la única autoridad de sesión).
 
 function App() {
   useEffect(() => {
@@ -91,6 +92,7 @@ function App() {
     <div className="App">
       <BrowserRouter>
         <AuthProvider>
+          <CommunityAuthProvider>
           <UIPreferencesProvider>
             <RealtimeProvider>
               <WorkspaceProvider>
@@ -102,6 +104,7 @@ function App() {
               </WorkspaceProvider>
             </RealtimeProvider>
           </UIPreferencesProvider>
+          </CommunityAuthProvider>
         </AuthProvider>
       </BrowserRouter>
     </div>

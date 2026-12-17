@@ -4,6 +4,12 @@ import Footer from '../components/Footer';
 import CustomCursor from '../components/CustomCursor';
 
 import CommunityFeedSection from '../components/community/CommunityFeedSection';
+import CommunityLayout from '../components/community/CommunityLayout';
+import LeftSidebar from '../components/community/LeftSidebar';
+import RightWidgets from '../components/community/RightWidgets';
+import ChatDock from '../components/community/chat/ChatDock';
+import { MobileNetworkStrip } from '../components/community/LeftSidebarNetwork';
+import { useCommunityAuth } from '../contexts/CommunityAuthContext';
 import DiscoverySection from '../components/community/DiscoverySection';
 import WorkspacePreview from '../components/community/WorkspacePreview';
 import WorkspaceDndProvider from '../components/community/workspace/WorkspaceDndProvider';
@@ -22,11 +28,13 @@ const getOnboardingResponses = () => {
 
 /**
  * HomePage - the entry point of Punto Cero One.
- * Community home: PrimarySlides, CommunityFeedSection, DiscoverySection
- * and WorkspacePreview. No route was changed or created.
+ * Community home: PrimarySlides (intacto), red profesional en 3 columnas
+ * (LeftSidebar · CommunityFeedSection · RightWidgets), DiscoverySection y
+ * WorkspacePreview. No route was changed or created.
  */
 const HomePage = () => {
   const { user } = useAuth();
+  const { user: communityUser } = useCommunityAuth();
   const [editing, setEditing] = useState(false);
   const onboarding = getOnboardingResponses();
   const isAuthed = !!user && typeof user === 'object';
@@ -70,8 +78,15 @@ const HomePage = () => {
             </div>
           </div>
 
-          {/* 2 · The community — centre of activity */}
-          <CommunityFeedSection />
+          {/* 2 · Red profesional: perfil · feed · mensajes e integraciones.
+              Mismos componentes y servicios que /comunidad (una sola fuente). */}
+          <div data-testid="home-network" className="pc-home-network">
+            <CommunityLayout
+              left={<LeftSidebar />}
+              center={<><MobileNetworkStrip user={communityUser} /><CommunityFeedSection embedded /></>}
+              right={<RightWidgets />}
+            />
+          </div>
 
           {/* 3 · Discovery of the ecosystem modules */}
           <DiscoverySection />
@@ -85,6 +100,7 @@ const HomePage = () => {
         </WorkspaceDndProvider>
       </main>
       <Footer />
+      <ChatDock />
     </>
   );
 };

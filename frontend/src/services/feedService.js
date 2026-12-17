@@ -54,10 +54,14 @@ export const feedService = {
     fj('/api/feed/posts', { method: 'POST', body: JSON.stringify(body) }).then(throwOnError),
   getPost: (id) => fj(`/api/feed/posts/${id}`).then(throwOnError),
   deletePost: (id) => fj(`/api/feed/posts/${id}`, { method: 'DELETE' }).then(throwOnError),
+  updatePost: (id, body) =>
+    fj(`/api/feed/posts/${id}`, { method: 'PATCH', body: JSON.stringify({ body }) }).then(throwOnError),
 
   listComments: (postId) => fj(`/api/feed/posts/${postId}/comments`).then(throwOnError),
-  addComment: (postId, body) =>
-    fj(`/api/feed/posts/${postId}/comments`, { method: 'POST', body: JSON.stringify({ body }) }).then(throwOnError),
+  addComment: (postId, body, parentId) =>
+    fj(`/api/feed/posts/${postId}/comments`, {
+      method: 'POST', body: JSON.stringify(parentId ? { body, parent_id: parentId } : { body }),
+    }).then(throwOnError),
 
   react: (postId, kind) =>
     fj(`/api/feed/posts/${postId}/react`, { method: 'POST', body: JSON.stringify({ kind }) }).then(throwOnError),

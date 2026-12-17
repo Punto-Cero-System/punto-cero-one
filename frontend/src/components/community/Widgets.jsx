@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { Play, ArrowUpRight, Sparkles } from 'lucide-react';
+import { ArrowUpRight, Sparkles } from 'lucide-react';
 import AppIcon from './AppIcon';
 import { WeatherLiveWidget, IntegrationState } from './LiveWidgets';
-import { eventService } from '../../services/platformService';
+import { eventService, jobService } from '../../services/platformService';
+import { groupsService } from '../../services/feedService';
 
 const NAVY = '#0B1F3A';
 
@@ -164,21 +165,8 @@ export const CalendarWidget = () => {
 
 export const PodcastWidget = () => (
   <WidgetCard title="Podcast destacado" icon="podcast" tint="#F472B6">
-    <div style={{ display: 'flex', gap: '0.7rem', alignItems: 'center' }}>
-      <div style={{
-        width: 46, height: 46, borderRadius: 10,
-        background: 'linear-gradient(135deg, #F472B6, #A855F7)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-      }}>
-        <Play size={18} color="#FFFFFF" fill="#FFFFFF" />
-      </div>
-      <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: '0.78rem', fontWeight: 700, color: NAVY, lineHeight: 1.3 }}>
-          Empezar desde cero en LatAm
-        </div>
-        <div style={{ fontSize: '0.66rem', color: 'rgba(11,31,58,0.55)' }}>Ep. 03 · 24 min</div>
-      </div>
-    </div>
+    <IntegrationState kind="pending" compact testid="widget-podcast-pending"
+      text="El podcast de Punto Cero aún no tiene una fuente de episodios conectada." />
   </WidgetCard>
 );
 
@@ -192,29 +180,9 @@ export const CoursesWidget = () => (
 
 export const LaunchesWidget = () => (
   <WidgetCard title="Próximos lanzamientos" icon="home" tint="#38BDF8">
-    <LaunchRow when="Q2" label="PC Health · beta cerrada" pct={35} tone="#F87171" />
-    <LaunchRow when="Q3" label="PC IA Assistant" pct={55} tone="#22D3EE" />
-    <LaunchRow when="Q4" label="PC Marketplace" pct={15} tone="#FB923C" />
+    <IntegrationState kind="pending" compact testid="widget-launches-pending"
+      text="La hoja de ruta pública de productos aún no tiene una fuente publicada." />
   </WidgetCard>
-);
-
-const LaunchRow = ({ when, label, pct, tone }) => (
-  <div style={{ padding: '0.35rem 0' }}>
-    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-      <span style={{ fontSize: '0.74rem', fontWeight: 700, color: NAVY }}>
-        <span style={{ color: tone, marginRight: 6 }}>{when}</span>
-        {label}
-      </span>
-      <span style={{ fontSize: '0.66rem', color: 'rgba(11,31,58,0.55)', fontWeight: 700 }}>{pct}%</span>
-    </div>
-    <div style={{ height: 3, background: 'rgba(11,31,58,0.06)', borderRadius: 100, overflow: 'hidden' }}>
-      <motion.div
-        initial={{ width: 0 }} whileInView={{ width: `${pct}%` }}
-        viewport={{ once: true }} transition={{ duration: 1, ease: 'easeOut' }}
-        style={{ height: '100%', background: tone }}
-      />
-    </div>
-  </div>
 );
 
 export const MarketplaceWidget = () => (
@@ -247,20 +215,32 @@ export const CompaniesShoutout = () => (
    Inline widget strip — horizontal row of 3 tiny widgets rendered
    between feed items (keeps the center column dynamic).
    --------------------------------------------------------------------------- */
-export const InlineWidgetStrip = () => (
+const useTotal = (load) => {
+  const [v, setV] = useState('…');
+  useEffect(() => { load().then((d) => setV(String(d?.total ?? (d?.items || []).length))).catch(() => setV('—')); }, [load]);
+  return v;
+};
+const loadJobs = () => jobService.list({ limit: 1 });
+const loadEvents = () => eventService.list({ limit: 1 });
+const loadGroups = () => groupsService.list({ limit: 50 });
+
+export const InlineWidgetStrip = () => {
+  const totals = { jobs: useTotal(loadJobs), events: useTotal(loadEvents), groups: useTotal(loadGroups) };
+  return (
   <div style={{
     display: 'grid',
     gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
     gap: '0.75rem',
   }} data-testid="feed-inline-widget-strip">
-    <MiniStat icon="jobs" label="Empleos abiertos" value="12" tone="#D4AF37" />
-    <MiniStat icon="events" label="Eventos LatAm" value="4" tone="#EC4899" />
-    <MiniStat icon="ai" label="Prompts trending" value="27" tone="#22D3EE" />
+    <MiniStat icon="jobs" label="Empleos abiertos" value={totals.jobs} tone="#D4AF37" to="/empleos" />
+    <MiniStat icon="events" label="Eventos" value={totals.events} tone="#EC4899" to="/eventos" />
+    <MiniStat icon="community" label="Grupos" value={totals.groups} tone="#22D3EE" to="/comunidad" />
   </div>
-);
+  );
+};
 
-const MiniStat = ({ icon, label, value, tone }) => (
-  <div style={{
+const MiniStat = ({ icon, label, value, tone, to }) => (
+  <Link to={to} data-testid={`inline-stat-${icon}`} style={{ textDecoration: 'none',
     display: 'flex', alignItems: 'center', gap: '0.7rem',
     padding: '0.75rem 0.85rem', borderRadius: 14,
     background: '#FFFFFF', border: '1px solid rgba(11,31,58,0.06)',
@@ -281,5 +261,5 @@ const MiniStat = ({ icon, label, value, tone }) => (
         {value}
       </span>
     </div>
-  </div>
+  </Link>
 );

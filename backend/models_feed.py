@@ -61,6 +61,12 @@ class PostPublic(BaseModel):
     status: PostStatus = "published"
     created_at: str
     updated_at: str
+    edited_at: Optional[str] = None
+
+
+class PostUpdate(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    body: str = Field(min_length=1, max_length=5000)
 
 
 class PostListResponse(BaseModel):
@@ -75,6 +81,7 @@ class PostListResponse(BaseModel):
 class CommentCreate(BaseModel):
     model_config = ConfigDict(extra="ignore")
     body: str = Field(min_length=1, max_length=2000)
+    parent_id: Optional[str] = Field(default=None, max_length=40)
 
 
 class CommentPublic(BaseModel):
@@ -83,6 +90,7 @@ class CommentPublic(BaseModel):
     author: PostAuthorMini
     body: str
     created_at: str
+    parent_id: Optional[str] = None
 
 
 class CommentListResponse(BaseModel):

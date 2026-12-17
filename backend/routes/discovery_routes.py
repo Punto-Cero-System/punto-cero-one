@@ -17,6 +17,7 @@ import logging
 from typing import Optional
 
 from fastapi import APIRouter, Cookie, Header, HTTPException, Query, Request
+from services.community_deps import resolve_user_from
 
 from services.discovery import resolver
 from services.discovery.regional import (
@@ -40,23 +41,13 @@ async def _resolve_user_context(request: Request,
     db = request.app.state.db
     if not country or not city:
         try:
-            token = None
-            if session_token:
-                token = session_token
-            elif authorization and authorization.lower().startswith("bearer "):
-                token = authorization.split(" ", 1)[1].strip()
-            if token:
-                sess = await db.user_sessions.find_one({"session_token": token}, {"_id": 0, "user_id": 1})
-                if sess:
-                    u = await db.users.find_one(
-                        {"id": sess["user_id"]},
-                        {"_id": 0, "country": 1, "city": 1},
-                    )
-                    if u:
-                        if not country and u.get("country"):
-                            country = normalize_country(u["country"])
-                        if not city and u.get("city"):
-                            city = u["city"]
+            u = await resolve_user_from(
+                db, session_token, authorization, {"_id": 0, "country": 1, "city": 1})
+            if u:
+                if not country and u.get("country"):
+                    country = normalize_country(u["country"])
+                if not city and u.get("city"):
+                    city = u["city"]
         except Exception:
             pass
     if not country:
@@ -269,20 +260,19 @@ async def suggested_entities(
     )
 
     followed_slugs: set[str] = set()
-    if session_token:
-        s = await db.user_sessions.find_one({"session_token": session_token}, {"_id": 0})
-        if s:
-            uid = s["user_id"]
-            async for f in db.follows.find({"user_id": uid, "entity_type": "company"},
-                                           {"_id": 0, "entity_id": 1}):
-                # entity_id can be either the company `id` or the `slug` —
-                # try both so recommendations kick in for both writer paths.
-                c = await db.companies.find_one(
-                    {"$or": [{"id": f["entity_id"]}, {"slug": f["entity_id"]}]},
-                    {"_id": 0, "slug": 1}
-                )
-                if c and c.get("slug"):
-                    followed_slugs.add(c["slug"])
+    s = await resolve_user_from(db, session_token, authorization, {"_id": 0, "id": 1})
+    if s:
+        uid = s["id"]
+        async for f in db.follows.find({"user_id": uid, "entity_type": "company"},
+                                       {"_id": 0, "entity_id": 1}):
+            # entity_id can be either the company `id` or the `slug` —
+            # try both so recommendations kick in for both writer paths.
+            c = await db.companies.find_one(
+                {"$or": [{"id": f["entity_id"]}, {"slug": f["entity_id"]}]},
+                {"_id": 0, "slug": 1}
+            )
+            if c and c.get("slug"):
+                followed_slugs.add(c["slug"])
 
     candidate_slugs: list[str] = []
     if followed_slugs:

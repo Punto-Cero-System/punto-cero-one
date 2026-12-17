@@ -3,6 +3,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { UserPlus, MessageCircle, ExternalLink, Building2, MapPin } from 'lucide-react';
 import PresenceDot from './PresenceDot';
 import FollowButton from './FollowButton';
+import { Link, useNavigate } from 'react-router-dom';
+import { openConversationWith } from './chat/openChat';
+import { useCommunityAuth } from '../../contexts/CommunityAuthContext';
 
 const NAVY = '#0B1F3A';
 const API = process.env.REACT_APP_BACKEND_URL;
@@ -19,6 +22,15 @@ const UserHoverCard = ({ userId, fallback, children }) => {
   const [open, setOpen] = useState(false);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
+  const { user: viewer } = useCommunityAuth();
+  const startMessage = async () => {
+    if (!viewer || typeof viewer !== 'object') { navigate('/join'); return; }
+    try {
+      await openConversationWith({ id: userId, name: profile?.name || fallback?.name, picture: profile?.picture || fallback?.picture }, navigate);
+      setOpen(false);
+    } catch { navigate('/mensajes'); }
+  };
   const wrapRef = useRef(null);
   const enterTimer = useRef(null);
   const leaveTimer = useRef(null);
@@ -118,14 +130,16 @@ const UserHoverCard = ({ userId, fallback, children }) => {
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               <FollowButton entityType="user" entityId={userId} size="sm"
                 testid={`hover-follow-${userId}`} />
-              <a href={`/mensajes?to=${userId}`} style={ghostBtn} className="pc-fx-btn pc-fx-btn--ghost"
-                data-testid={`hover-message-${userId}`}>
-                <MessageCircle size={12} /> Mensaje
-              </a>
-              <a href={`/perfil/${userId}`} style={{ ...ghostBtn, marginLeft: 'auto' }} className="pc-fx-btn pc-fx-btn--ghost"
+              {viewer?.id !== userId && (
+                <button type="button" onClick={startMessage} style={ghostBtn} className="pc-fx-btn pc-fx-btn--ghost"
+                  data-testid={`hover-message-${userId}`}>
+                  <MessageCircle size={12} /> Mensaje
+                </button>
+              )}
+              <Link to={`/u/${userId}`} style={{ ...ghostBtn, marginLeft: 'auto' }} className="pc-fx-btn pc-fx-btn--ghost"
                 data-testid={`hover-profile-${userId}`}>
                 Ver perfil <ExternalLink size={11} />
-              </a>
+              </Link>
             </div>
             {loading && (
               <div style={{ marginTop: 8, fontSize: '0.68rem',

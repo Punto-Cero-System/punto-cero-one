@@ -16,7 +16,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import StreamingResponse
 
-from services.community_deps import require_current_user, current_user_or_none
+from services.community_deps import require_current_user, current_member_or_none
 from services.realtime import get_broker
 
 
@@ -70,7 +70,7 @@ async def heartbeat(request: Request, user: dict = Depends(require_current_user)
 async def presence(
     request: Request,
     ids: str = Query(default="", description="Comma-separated user ids"),
-    user: Optional[dict] = Depends(current_user_or_none),
+    user: Optional[dict] = Depends(current_member_or_none),
 ):
     id_list = [i for i in (ids or "").split(",") if i.strip()]
     if not id_list:

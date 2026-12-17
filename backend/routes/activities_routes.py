@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 from typing import Optional
 
-from fastapi import APIRouter, Cookie, HTTPException, Query, Request
+from fastapi import APIRouter, Cookie, Header, HTTPException, Query, Request
 
 from services import activity_reader
 from services.activity_reader import CursorError
@@ -30,6 +30,7 @@ async def list_activities(
     subject_type: Optional[str] = Query(default=None),
     subject_id: Optional[str] = Query(default=None),
     session_token: Optional[str] = Cookie(default=None),
+    authorization: Optional[str] = Header(default=None),
 ):
     """Actividades visibles para quien pregunta, de más reciente a más antigua.
 
@@ -37,7 +38,7 @@ async def list_activities(
     resuelve el servicio, no esta ruta.
     """
     db = request.app.state.db
-    viewer = await activity_reader.resolve_viewer(db, session_token)
+    viewer = await activity_reader.resolve_viewer(db, session_token, authorization)
     try:
         return await activity_reader.list_activities(
             db, viewer=viewer, limit=limit, cursor=cursor,
@@ -51,6 +52,7 @@ async def get_activity(
     activity_id: str,
     request: Request,
     session_token: Optional[str] = Cookie(default=None),
+    authorization: Optional[str] = Header(default=None),
 ):
     """Una actividad concreta, o 404.
 
@@ -58,7 +60,7 @@ async def get_activity(
     confirmar la existencia de lo que no se puede leer ya sería filtrar.
     """
     db = request.app.state.db
-    viewer = await activity_reader.resolve_viewer(db, session_token)
+    viewer = await activity_reader.resolve_viewer(db, session_token, authorization)
     activity = await activity_reader.get_activity(db, activity_id, viewer=viewer)
     if activity is None:
         raise HTTPException(status_code=404, detail="Actividad no encontrada")

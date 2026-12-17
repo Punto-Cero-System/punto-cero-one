@@ -34,7 +34,7 @@ import './communityFx.css';
 
 const NAVY = '#0B1F3A';
 
-const CommunityFeedSection = () => {
+const CommunityFeedSection = ({ embedded = false, hideSeeAll = false }) => {
   const { user } = useCommunityAuth();
   const isAuthed = !!user && typeof user === 'object';
   return (
@@ -44,9 +44,9 @@ const CommunityFeedSection = () => {
       aria-labelledby="community-feed-title"
       style={{
         width: '100%',
-        maxWidth: 860,
+        maxWidth: embedded ? 'none' : 860,
         margin: '0 auto',
-        padding: 'clamp(1.5rem, 4vw, 2.75rem) clamp(0.75rem, 2vw, 2rem)',
+        padding: embedded ? '0.5rem 0 0' : 'clamp(1.5rem, 4vw, 2.75rem) clamp(0.75rem, 2vw, 2rem)',
         boxSizing: 'border-box',
         // PUNTO 7 · C1 — esta sección es el destino real de los enlaces
         // `href="#feed"` que YA existían en el producto (PrimarySlides
@@ -105,7 +105,7 @@ const CommunityFeedSection = () => {
           ecosistema. Es la actividad real de Punto Cero One, no un resumen.
         </p>
 
-        <Link
+        {!hideSeeAll && <Link
           to="/comunidad"
           data-testid="community-feed-see-all"
           className="pc-fx-link"
@@ -116,7 +116,7 @@ const CommunityFeedSection = () => {
           }}
         >
           Ver toda la comunidad →
-        </Link>
+        </Link>}
       </header>
 
       {/* The feed itself. No Shell wrapper on purpose — see design intent. */}

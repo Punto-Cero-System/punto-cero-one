@@ -19,7 +19,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
-from services.community_deps import current_user_or_none, require_current_user
+from services.community_deps import current_member_or_none, require_current_user
 from services.analytics import record_event
 from services.notifications import dispatch as dispatch_notif
 from models_business import (
@@ -135,7 +135,7 @@ async def list_events(
     upcoming_only: bool = Query(default=True),
     search: Optional[str] = Query(default=None),
 ):
-    viewer = await current_user_or_none(request)
+    viewer = await current_member_or_none(request)
     db = request.app.state.db
     query: dict = {"is_deleted": {"$ne": True}, "is_public": True}
     if company_id: query["company_id"] = company_id
@@ -165,7 +165,7 @@ async def list_events(
 
 @router.get("/{event_id}", response_model=EventPublic)
 async def get_event(event_id: str, request: Request):
-    viewer = await current_user_or_none(request)
+    viewer = await current_member_or_none(request)
     db = request.app.state.db
     doc = await db.events.find_one({"id": event_id, "is_deleted": {"$ne": True}}, {"_id": 0})
     if not doc:

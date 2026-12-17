@@ -20,6 +20,7 @@ from typing import Optional
 
 import httpx
 from fastapi import APIRouter, Cookie, Header, Request
+from services.community_deps import resolve_user_from
 
 from services.discovery.regional import LATAM_PLUS_ES, normalize_country
 
@@ -167,14 +168,9 @@ async def region_detect(
     if persist and payload.get("country"):
         try:
             db = request.app.state.db
-            token = None
-            if session_token:
-                token = session_token
-            elif authorization and authorization.lower().startswith("bearer "):
-                token = authorization.split(" ", 1)[1].strip()
-            if token:
-                sess = await db.user_sessions.find_one({"session_token": token},
-                                                        {"_id": 0, "user_id": 1})
+            viewer = await resolve_user_from(db, session_token, authorization, {"_id": 0, "id": 1})
+            if viewer:
+                sess = {"user_id": viewer["id"]}
                 if sess:
                     existing = await db.users.find_one({"id": sess["user_id"]},
                                                         {"_id": 0, "country": 1,

@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { Heart, MessageCircle, Share2, Bookmark, Send, MoreHorizontal, Lightbulb, Trophy, HandHeart, HelpCircle, Info, Copy, Flag, UserPlus, Building2 } from 'lucide-react';
+import { Heart, MessageCircle, Share2, Bookmark, Send, MoreHorizontal, Lightbulb, Trophy, HandHeart, HelpCircle, Info, Copy, Flag, UserPlus, UserCheck, Pencil, Trash2 } from 'lucide-react';
 import PresenceDot from './PresenceDot';
 import UserHoverCard from './UserHoverCard';
 import { feedService, getViewSessionId } from '../../services/feedService';
+import { followsService } from '../../services/followsService';
+import FeedComments from './FeedComments';
 import { useCommunityAuth } from '../../contexts/CommunityAuthContext';
 import './communityFx.css';
 
@@ -39,9 +41,8 @@ const FeedPostCard = ({ post: initial, onDelete }) => {
   }, [initial]);
   const [showComments, setShowComments] = useState(false);
   const [comments, setComments] = useState([]);
-  const [commentBody, setCommentBody] = useState('');
   const [commentsLoaded, setCommentsLoaded] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [commentsError, setCommentsError] = useState(false);
   const { user } = useCommunityAuth();
   const isAuthed = !!user && typeof user === 'object';
   const isOwner = isAuthed && user?.id === post.author.id;
@@ -149,24 +150,38 @@ const FeedPostCard = ({ post: initial, onDelete }) => {
   const openComments = async () => {
     setShowComments((v) => !v);
     if (!commentsLoaded) {
+      setCommentsError(false);
       try {
         const data = await feedService.listComments(post.id);
         setComments(data.items || []);
         setCommentsLoaded(true);
-      } catch { /* ignore */ }
+        setCommentsError(false);
+      } catch { setCommentsError(true); }
     }
   };
 
-  const submitComment = async (e) => {
-    e.preventDefault();
-    if (!commentBody.trim() || busy || !isAuthed) return;
-    setBusy(true);
+  const submitComment = async (body, parentId) => {
+    if (!body.trim() || !isAuthed) return false;
     try {
-      const c = await feedService.addComment(post.id, commentBody.trim());
+      const c = await feedService.addComment(post.id, body.trim(), parentId);
       setComments((cs) => [...cs, c]);
-      setCommentBody('');
       setPost((p) => ({ ...p, counts: { ...p.counts, comments: p.counts.comments + 1 } }));
-    } catch { /* ignore */ } finally { setBusy(false); }
+      return true;
+    } catch { return false; }
+  };
+
+  const [editing, setEditing] = useState(false);
+  const [editBody, setEditBody] = useState('');
+  const [editState, setEditState] = useState('idle');
+  const startEdit = () => { setEditBody(post.body || ''); setEditState('idle'); setEditing(true); };
+  const saveEdit = async () => {
+    if (!editBody.trim() || editState === 'saving') return;
+    setEditState('saving');
+    try {
+      const updated = await feedService.updatePost(post.id, editBody.trim());
+      setPost((p) => ({ ...p, body: updated.body, hashtags: updated.hashtags, edited_at: updated.edited_at }));
+      setEditing(false);
+    } catch { setEditState('error'); }
   };
 
   const handleDelete = async () => {
@@ -237,6 +252,7 @@ const FeedPostCard = ({ post: initial, onDelete }) => {
           )}
           <div style={{ fontSize: '0.72rem', color: 'rgba(11,31,58,0.55)' }}>
             {post.author.headline || 'Miembro de Punto Cero One'} · {new Date(post.created_at).toLocaleString('es-CO', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+            {post.edited_at && <span data-testid={`feed-post-edited-${post.id}`}> · editado</span>}
           </div>
         </div>
         {post.is_growth && (
@@ -249,13 +265,11 @@ const FeedPostCard = ({ post: initial, onDelete }) => {
               whiteSpace: 'nowrap',
             }}>FUENTE PÚBLICA</span>
         )}
-        {(isOwner || user?.role === 'admin') && !post.is_growth && (
-          <button onClick={handleDelete} data-testid={`feed-post-delete-${post.id}`} aria-label="Eliminar publicación"
-            style={{ background: 'transparent', border: 'none', color: 'rgba(11,31,58,0.5)', cursor: 'pointer' }}>
-            <MoreHorizontal size={16} />
-          </button>
+        {!post.is_growth && (
+          <FeedPostMenu post={post} onSave={toggleSave} onShare={share} isAuthed={isAuthed}
+            isOwner={isOwner} canDelete={isOwner || user?.role === 'admin'}
+            onEdit={startEdit} onDelete={handleDelete} />
         )}
-        {!post.is_growth && <FeedPostMenu post={post} onSave={toggleSave} onShare={share} isAuthed={isAuthed} />}
       </div>
 
       {/* Growth item image (RSS-provided, license-friendly) */}
@@ -289,10 +303,32 @@ const FeedPostCard = ({ post: initial, onDelete }) => {
 
       {/* body */}
       <div style={{ padding: '0 1.15rem 0.85rem' }}>
-        <p style={{
-          fontSize: '0.94rem', lineHeight: 1.55, color: 'rgba(11,31,58,0.9)',
-          margin: 0, whiteSpace: 'pre-wrap',
-        }}>{renderBody(post.body)}</p>
+        {editing ? (
+          <div data-testid={`feed-post-edit-${post.id}`}>
+            <textarea value={editBody} onChange={(e) => setEditBody(e.target.value)} maxLength={5000}
+              autoFocus rows={4} data-testid={`feed-post-edit-input-${post.id}`}
+              className="pc-fx-input pc-fx-edit-input" aria-label="Editar publicación" />
+            {editState === 'error' && (
+              <div role="alert" data-testid={`feed-post-edit-error-${post.id}`} className="pc-fx-edit-error">
+                No se pudo guardar la edición. Inténtalo de nuevo.
+              </div>
+            )}
+            <div className="pc-fx-edit-actions">
+              <button type="button" onClick={() => setEditing(false)} className="pc-fx-btn pc-fx-btn--ghost"
+                data-testid={`feed-post-edit-cancel-${post.id}`}>Cancelar</button>
+              <button type="button" onClick={saveEdit} className="pc-fx-btn"
+                disabled={!editBody.trim() || editState === 'saving' || editBody.trim() === (post.body || '').trim()}
+                data-testid={`feed-post-edit-save-${post.id}`}>
+                {editState === 'saving' ? 'Guardando…' : 'Guardar cambios'}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <p style={{
+            fontSize: '0.94rem', lineHeight: 1.55, color: 'rgba(11,31,58,0.9)',
+            margin: 0, whiteSpace: 'pre-wrap',
+          }}>{renderBody(post.body)}</p>
+        )}
         {post.image_url && (
           <a href={post.image_url.startsWith('http') ? post.image_url : `${process.env.REACT_APP_BACKEND_URL}${post.image_url}`}
              target="_blank" rel="noopener noreferrer"
@@ -433,54 +469,8 @@ const FeedPostCard = ({ post: initial, onDelete }) => {
               background: '#FAFBFD',
             }}
           >
-            {isAuthed && (
-              <form onSubmit={submitComment} style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem', alignItems: 'center' }}>
-                <input
-                  type="text" value={commentBody} onChange={(e) => setCommentBody(e.target.value)}
-                  placeholder="Escribe un comentario…"
-                  data-testid={`feed-post-comment-input-${post.id}`}
-                  className="pc-fx-input"
-                  style={{
-                    flex: 1, padding: '0.55rem 0.85rem', borderRadius: 100,
-                    border: '1px solid rgba(11,31,58,0.12)', outline: 'none',
-                    fontSize: '0.85rem',
-                  }}
-                />
-                <button type="submit" disabled={!commentBody.trim() || busy}
-                  data-testid={`feed-post-comment-submit-${post.id}`} aria-label="Publicar comentario"
-                  className="pc-fx-btn"
-                  style={{
-                    padding: '0.5rem 0.85rem', borderRadius: 100, border: 'none',
-                    background: NAVY, color: '#FFFFFF', cursor: 'pointer', fontSize: '0.8rem',
-                    display: 'inline-flex', alignItems: 'center', gap: 4,
-                  }}>
-                  <Send size={12} />
-                </button>
-              </form>
-            )}
-            {comments.length === 0 && commentsLoaded && (
-              <div style={{ fontSize: '0.8rem', color: 'rgba(11,31,58,0.5)' }}>Sé el primero en comentar.</div>
-            )}
-            {comments.map((c) => (
-              <div key={c.id} data-testid={`feed-comment-${c.id}`} className="pc-fx-enter"
-                style={{ display: 'flex', gap: '0.55rem', padding: '0.4rem 0', alignItems: 'flex-start' }}>
-                {c.author.picture ? (
-                  <img src={c.author.picture} alt={c.author.name} referrerPolicy="no-referrer"
-                    className="pc-fx-avatar"
-                    style={{ width: 30, height: 30, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
-                ) : (
-                  <div className="pc-fx-avatar" style={{ width: 30, height: 30, borderRadius: '50%', background: '#0A0F1C', color: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 700, flexShrink: 0 }}>
-                    {(c.author.name || 'M').charAt(0).toUpperCase()}
-                  </div>
-                )}
-                <div style={{ flex: 1 }}>
-                  <div style={{ background: '#FFFFFF', borderRadius: 12, padding: '0.4rem 0.75rem', border: '1px solid rgba(11,31,58,0.06)' }}>
-                    <div style={{ fontSize: '0.78rem', fontWeight: 700, color: NAVY }}>{c.author.name}</div>
-                    <div style={{ fontSize: '0.85rem', color: 'rgba(11,31,58,0.85)' }}>{c.body}</div>
-                  </div>
-                </div>
-              </div>
-            ))}
+            <FeedComments postId={post.id} comments={comments} loaded={commentsLoaded} error={commentsError}
+              isAuthed={isAuthed} onSubmit={submitComment} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -591,6 +581,7 @@ export default React.memo(FeedPostCard, (prev, next) => (
   prev.post?.updated_at === next.post?.updated_at &&
   prev.post?.image_url === next.post?.image_url &&
   prev.post?.body === next.post?.body &&
+  prev.post?.edited_at === next.post?.edited_at &&
   prev.post?.counts?.reactions === next.post?.counts?.reactions &&
   prev.post?.counts?.comments === next.post?.counts?.comments &&
   prev.post?.counts?.saves === next.post?.counts?.saves &&
@@ -601,7 +592,8 @@ export default React.memo(FeedPostCard, (prev, next) => (
   prev.post?.my_saved === next.post?.my_saved
 ));
 
-const FeedPostMenu = ({ post, onSave, onShare, isAuthed }) => {
+const FeedPostMenu = ({ post, onSave, onShare, isAuthed, isOwner, canDelete, onEdit, onDelete }) => {
+  const [following, setFollowing] = React.useState(null);
   const [open, setOpen] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
   const [reportOpen, setReportOpen] = React.useState(false);
@@ -628,6 +620,27 @@ const FeedPostMenu = ({ post, onSave, onShare, isAuthed }) => {
       setTimeout(() => setCopied(false), 1400);
     } catch { /* noop */ }
   };
+  React.useEffect(() => {
+    if (!open || following !== null || !isAuthed || isOwner) return;
+    followsService.bulkStatus('user', [post.author.id])
+      .then((d) => setFollowing(!!d?.following?.[post.author.id]))
+      .catch(() => {});
+  }, [open, following, isAuthed, isOwner, post.author.id]);
+
+  const toggleFollow = async (e) => {
+    e.stopPropagation();
+    setOpen(false);
+    const next = !following;
+    try {
+      await (next ? followsService.follow('user', post.author.id) : followsService.unfollow('user', post.author.id));
+      setFollowing(next);
+      setReportDone(next ? `Ahora sigues a ${post.author.name}.` : `Dejaste de seguir a ${post.author.name}.`);
+    } catch {
+      setReportDone('No se pudo actualizar el seguimiento.');
+    }
+    setTimeout(() => setReportDone(''), 2500);
+  };
+
   const report = async (e) => {
     e.stopPropagation();
     try {
@@ -644,9 +657,11 @@ const FeedPostMenu = ({ post, onSave, onShare, isAuthed }) => {
     { label: copied ? '¡Enlace copiado!' : 'Copiar enlace', icon: Copy, onClick: copyLink, testid: `menu-copy-${post.id}` },
     { label: 'Compartir', icon: Share2, onClick: (e) => { e.stopPropagation(); onShare(); setOpen(false); }, testid: `menu-share-${post.id}` },
     { label: post.my_saved ? 'Quitar de guardados' : 'Guardar', icon: Bookmark, onClick: (e) => { e.stopPropagation(); onSave(); setOpen(false); }, testid: `menu-save-${post.id}`, hidden: !isAuthed },
-    { label: 'Ver empresa', icon: Building2, onClick: (e) => { e.stopPropagation(); setOpen(false); navigate('/empresas'); }, testid: `menu-company-${post.id}` },
-    { label: 'Seguir autor', icon: UserPlus, onClick: (e) => { e.stopPropagation(); setReportDone('Seguir autores estará disponible próximamente.'); setTimeout(() => setReportDone(''), 2500); setOpen(false); }, testid: `menu-follow-${post.id}`, hidden: !isAuthed },
-    { label: 'Reportar', icon: Flag, onClick: (e) => { e.stopPropagation(); setReportOpen(true); setOpen(false); }, testid: `menu-report-${post.id}`, danger: true, hidden: !isAuthed },
+    { label: 'Ver perfil del autor', icon: UserCheck, onClick: (e) => { e.stopPropagation(); setOpen(false); navigate(`/u/${post.author.id}`); }, testid: `menu-profile-${post.id}` },
+    { label: following ? 'Dejar de seguir al autor' : 'Seguir autor', icon: UserPlus, onClick: toggleFollow, testid: `menu-follow-${post.id}`, hidden: !isAuthed || isOwner },
+    { label: 'Editar', icon: Pencil, onClick: (e) => { e.stopPropagation(); setOpen(false); onEdit(); }, testid: `menu-edit-${post.id}`, hidden: !isOwner },
+    { label: 'Eliminar', icon: Trash2, onClick: (e) => { e.stopPropagation(); setOpen(false); onDelete(); }, testid: `feed-post-delete-${post.id}`, danger: true, hidden: !canDelete },
+    { label: 'Reportar', icon: Flag, onClick: (e) => { e.stopPropagation(); setReportOpen(true); setOpen(false); }, testid: `menu-report-${post.id}`, danger: true, hidden: !isAuthed || isOwner },
   ].filter((x) => !x.hidden);
 
   return (

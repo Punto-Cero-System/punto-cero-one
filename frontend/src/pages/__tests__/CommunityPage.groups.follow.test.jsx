@@ -24,7 +24,19 @@ jest.mock('react-router-dom', () => ({
   useNavigate: () => jest.fn(),
   useLocation: () => ({ pathname: '/comunidad', search: '', hash: '' }),
   useParams: () => ({}),
+  // ?grupo=<id> abre el detalle: estado real para que el flujo siga probándose.
+  useSearchParams: () => {
+    const ReactMod = require('react');
+    const [params, setParams] = ReactMod.useState(new URLSearchParams());
+    return [params, (next) => setParams((prev) => (typeof next === 'function' ? next(prev) : next))];
+  },
 }), { virtual: true });
+
+// El feed compartido, la mensajería flotante y la franja móvil tienen sus
+// propias pruebas; aquí solo se verifica el grid de grupos.
+jest.mock('../../components/community/CommunityFeedSection', () => () => null);
+jest.mock('../../components/community/chat/ChatDock', () => () => null);
+jest.mock('../../components/community/LeftSidebarNetwork', () => ({ MobileNetworkStrip: () => null }));
 
 // CategoryPage monta el shell de la app (Header, NotificationsBell,
 // RightWidgets, Discovery…). B2 prueba el grid de grupos y su cableado al

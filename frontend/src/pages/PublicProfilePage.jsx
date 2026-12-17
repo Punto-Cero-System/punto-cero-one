@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   MapPin, Briefcase, Globe2, Linkedin, Twitter, Github, ExternalLink,
-  UserPlus, UserCheck, Award, Sparkles, ArrowLeft, Loader2,
+  UserPlus, UserCheck, Award, Sparkles, ArrowLeft, Loader2, MessageCircle,
 } from 'lucide-react';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
@@ -11,6 +11,7 @@ import { profileService } from '../services/profileService';
 import { feedService } from '../services/feedService';
 import { followsService } from '../services/followsService';
 import { useCommunityAuth } from '../contexts/CommunityAuthContext';
+import { openConversationWith } from '../components/community/chat/openChat';
 
 const NAVY = '#0B1F3A';
 const API = process.env.REACT_APP_BACKEND_URL;
@@ -48,6 +49,15 @@ const PublicProfilePage = () => {
   const [listMode, setListMode] = useState(null);
 
   const isSelf = viewer && typeof viewer === 'object' && viewer.id === userId;
+  const [msgState, setMsgState] = useState('idle');
+  const startMessage = async () => {
+    if (!viewer || typeof viewer !== 'object') { navigate('/join'); return; }
+    setMsgState('opening');
+    try {
+      await openConversationWith({ id: userId, name: profile?.name, picture: profile?.picture }, navigate);
+      setMsgState('idle');
+    } catch { setMsgState('error'); }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -268,6 +278,24 @@ const PublicProfilePage = () => {
                     {following ? <UserCheck size={14} /> : <UserPlus size={14} />}
                     {following ? 'Siguiendo' : 'Seguir'}
                   </button>
+                )}
+                {!isSelf && (
+                  <button type="button" disabled={msgState === 'opening'}
+                    onClick={startMessage} data-testid="public-profile-message-btn"
+                    style={{
+                      display: 'inline-flex', alignItems: 'center', gap: 6,
+                      padding: '0.55rem 1.1rem', borderRadius: 100,
+                      background: '#FFFFFF', color: NAVY, border: '1px solid rgba(11,31,58,0.15)',
+                      fontSize: '0.82rem', fontWeight: 700, cursor: msgState === 'opening' ? 'wait' : 'pointer',
+                    }}>
+                    <MessageCircle size={14} /> {msgState === 'opening' ? 'Abriendo…' : 'Enviar mensaje'}
+                  </button>
+                )}
+                {msgState === 'error' && (
+                  <span role="alert" data-testid="public-profile-message-error"
+                    style={{ fontSize: '0.74rem', color: '#B91C1C', fontWeight: 600 }}>
+                    No se pudo abrir la conversación.
+                  </span>
                 )}
               </div>
             </div>

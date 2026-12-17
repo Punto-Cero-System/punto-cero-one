@@ -22,7 +22,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from auth import require_admin
-from services.community_deps import current_user_or_none, require_current_user
+from services.community_deps import current_member_or_none, require_current_user
 from services.analytics import record_event
 from services.notifications import dispatch as dispatch_notif
 from models_business import (
@@ -143,7 +143,7 @@ async def list_jobs(
     saved_by_me: bool = Query(default=False),
     active_only: bool = Query(default=True),
 ):
-    viewer = await current_user_or_none(request)
+    viewer = await current_member_or_none(request)
     db = request.app.state.db
     query: dict = {"is_deleted": {"$ne": True}}
     if active_only:
@@ -179,7 +179,7 @@ async def list_jobs(
 
 @router.get("/jobs/{job_id}", response_model=JobPublic)
 async def get_job(job_id: str, request: Request):
-    viewer = await current_user_or_none(request)
+    viewer = await current_member_or_none(request)
     db = request.app.state.db
     doc = await db.jobs.find_one({"id": job_id, "is_deleted": {"$ne": True}}, {"_id": 0})
     if not doc:

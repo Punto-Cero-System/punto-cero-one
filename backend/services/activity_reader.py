@@ -66,19 +66,15 @@ class CursorError(ValueError):
 
 
 # --- viewer ---------------------------------------------------------------
-async def resolve_viewer(db, session_token: Optional[str]) -> Optional[dict]:
-    """Usuario detrás de la cookie de comunidad, o `None`.
+async def resolve_viewer(db, session_token: Optional[str],
+                         authorization: Optional[str] = None) -> Optional[dict]:
+    """Usuario detrás de la cookie de comunidad o del Login Universal, o `None`.
 
-    Misma fuente que usa el resto de la API (`user_sessions` + `users`); no se
+    Misma fuente que usa el resto de la API (`community_deps`); no se
     reimplementa autenticación, solo se resuelve el lector de la petición.
     """
-    if not session_token:
-        return None
-    session = await db.user_sessions.find_one(
-        {"session_token": session_token}, {"_id": 0, "user_id": 1})
-    if not session or not session.get("user_id"):
-        return None
-    return await db.users.find_one({"id": session["user_id"]}, {"_id": 0})
+    from services.community_deps import resolve_user_from
+    return await resolve_user_from(db, session_token, authorization, {"_id": 0})
 
 
 # --- visibilidad ----------------------------------------------------------

@@ -24,12 +24,12 @@ def _extract_token(request: Request) -> Optional[str]:
     return None
 
 
-async def current_user_or_none(request: Request) -> Optional[dict]:
-    token = _extract_token(request)
-    if not token:
+async def _session_user_id(db, token) -> Optional[str]:
+    """Usuario de una sesión de comunidad vigente (`user_sessions`), o None."""
+    if not isinstance(token, str) or not token:
         return None
-    db = request.app.state.db
-    session = await db.user_sessions.find_one({"session_token": token}, {"_id": 0})
+    session = await db.user_sessions.find_one(
+        {"session_token": token}, {"_id": 0, "user_id": 1, "expires_at": 1})
     if not session:
         return None
     try:
@@ -41,11 +41,68 @@ async def current_user_or_none(request: Request) -> Optional[dict]:
             return None
     except Exception:
         return None
-    return await db.users.find_one({"id": session["user_id"]}, {"_id": 0, "password_hash": 0})
+    return session.get("user_id")
+
+
+async def resolve_user_id(db, token: Optional[str]) -> Optional[str]:
+    """Usuario detrás de un token: sesión de comunidad o JWT del Login Universal.
+
+    El JWT se valida con las mismas reglas que `auth.get_current_user`
+    (firma, caducidad, tipo `access`); no se crean ni modifican sesiones.
+    """
+    uid = await _session_user_id(db, token)
+    if uid or not isinstance(token, str) or not token:
+        return uid
+    from auth import decode_token
+    try:
+        payload = decode_token(token)
+    except Exception:
+        return None
+    if payload.get("type") != "access":
+        return None
+    return payload.get("sub")
+
+
+async def resolve_user(db, token: Optional[str], projection: Optional[dict] = None) -> Optional[dict]:
+    uid = await resolve_user_id(db, token)
+    if not uid:
+        return None
+    return await db.users.find_one({"id": uid}, projection or {"_id": 0, "password_hash": 0})
+
+
+def bearer_token(authorization: Optional[str]) -> Optional[str]:
+    if isinstance(authorization, str) and authorization.lower().startswith("bearer "):
+        return authorization.split(None, 1)[1].strip() or None
+    return None
+
+
+async def resolve_user_from(db, session_token: Optional[str], authorization: Optional[str],
+                            projection: Optional[dict] = None) -> Optional[dict]:
+    """Prueba la cookie de comunidad y después el Bearer del Login Universal."""
+    for token in (session_token, bearer_token(authorization)):
+        user = await resolve_user(db, token, projection)
+        if user:
+            return user
+    return None
+
+
+async def current_user_or_none(request: Request) -> Optional[dict]:
+    """SOLO la sesión de comunidad (fuente B del Identity Core). No mezcla el JWT."""
+    db = request.app.state.db
+    uid = await _session_user_id(db, _extract_token(request))
+    if not uid:
+        return None
+    return await db.users.find_one({"id": uid}, {"_id": 0, "password_hash": 0})
+
+
+async def current_member_or_none(request: Request) -> Optional[dict]:
+    """Capa social: sesión de comunidad o, si no hay, el Login Universal."""
+    return await resolve_user_from(
+        request.app.state.db, request.cookies.get("session_token"), request.headers.get("authorization"))
 
 
 async def require_current_user(request: Request) -> dict:
-    user = await current_user_or_none(request)
+    user = await current_member_or_none(request)
     if not user:
         raise HTTPException(status_code=401, detail="Debes iniciar sesión")
     return user

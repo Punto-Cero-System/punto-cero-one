@@ -8,7 +8,7 @@
  *
  * Design
  * ------
- * - One EventSource per authenticated tab. If the user logs out we tear it down.
+ * - One stream (fetch + ReadableStream) per authenticated tab. If the user logs out we tear it down.
  * - Exponential backoff (max 30s) on error/close so we never storm the server.
  * - Consumers register per-eventType handlers; the context does not own state.
  *   This keeps the context tiny and future-proof: any new event kind (feed,
@@ -20,6 +20,7 @@ import { useCommunityAuth } from './CommunityAuthContext';
 const API = process.env.REACT_APP_BACKEND_URL;
 
 const RealtimeContext = createContext(null);
+const STREAM_EVENTS = ['system.hello', 'notification', 'message', 'feed', 'presence'];
 
 export const RealtimeProvider = ({ children }) => {
   const { user } = useCommunityAuth();
@@ -44,35 +45,62 @@ export const RealtimeProvider = ({ children }) => {
 
     setStatus('connecting');
     const url = `${API}/api/realtime/stream`;
-    // withCredentials tells the browser to send the session_token cookie.
-    const es = new EventSource(url, { withCredentials: true });
-    esRef.current = es;
+    // fetch en lugar de EventSource: permite enviar el token del Login Universal.
+    const ctrl = new AbortController();
+    const conn = { close: () => ctrl.abort() };
+    esRef.current = conn;
 
-    const bindNamedEvent = (name) => {
-      es.addEventListener(name, (ev) => {
-        try {
-          const parsed = JSON.parse(ev.data);
-          dispatch(name, parsed?.data || parsed);
-        } catch { /* noop */ }
-      });
-    };
-
-    ['system.hello', 'notification', 'message', 'feed', 'presence'].forEach(bindNamedEvent);
-
-    es.onopen = () => {
-      backoffRef.current = 1000;
-      setStatus('open');
-    };
-    es.onerror = () => {
+    const fail = () => {
+      if (esRef.current !== conn) return;
       setStatus('closed');
-      try { es.close(); } catch { /* noop */ }
       esRef.current = null;
-      // reconnect with backoff
       const wait = Math.min(backoffRef.current, 30_000);
       backoffRef.current = Math.min(backoffRef.current * 2, 30_000);
       clearTimeout(retryTimerRef.current);
       retryTimerRef.current = setTimeout(connect, wait);
     };
+
+    const handleFrame = (frame) => {
+      let name = 'message';
+      const data = [];
+      frame.split('\n').forEach((line) => {
+        if (line.startsWith('event:')) name = line.slice(6).trim();
+        else if (line.startsWith('data:')) data.push(line.slice(5).trimStart());
+      });
+      if (!data.length || !STREAM_EVENTS.includes(name)) return;
+      try {
+        const parsed = JSON.parse(data.join('\n'));
+        dispatch(name, parsed?.data || parsed);
+      } catch { /* noop */ }
+    };
+
+    (async () => {
+      try {
+        const res = await fetch(url, {
+          credentials: 'include', signal: ctrl.signal,
+          headers: { Accept: 'text/event-stream' },
+        });
+        if (!res.ok || !res.body) throw new Error(`stream ${res.status}`);
+        backoffRef.current = 1000;
+        setStatus('open');
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+          let idx;
+          while ((idx = buffer.indexOf('\n\n')) >= 0) {
+            handleFrame(buffer.slice(0, idx));
+            buffer = buffer.slice(idx + 2);
+          }
+        }
+        fail();
+      } catch {
+        if (!ctrl.signal.aborted) fail();
+      }
+    })();
   }, [user?.id, dispatch]);
 
   useEffect(() => {

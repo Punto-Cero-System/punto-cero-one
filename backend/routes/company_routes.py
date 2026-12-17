@@ -24,7 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from auth import require_admin
-from services.community_deps import current_user_or_none, require_current_user
+from services.community_deps import current_member_or_none, require_current_user
 from services.analytics import record_event
 from services.notifications import dispatch as dispatch_notif
 from models_business import (
@@ -122,7 +122,7 @@ async def list_companies(
     owner_id: Optional[str] = Query(default=None),
     search: Optional[str] = Query(default=None),
 ):
-    viewer = await current_user_or_none(request)  # graceful
+    viewer = await current_member_or_none(request)  # graceful
     db = request.app.state.db
     query: dict = {"is_deleted": {"$ne": True}}
     if vertical:
@@ -164,7 +164,7 @@ async def _find_company(db, id_or_slug: str) -> dict:
 
 @router.get("/{id_or_slug}", response_model=CompanyPublic)
 async def get_company(id_or_slug: str, request: Request):
-    viewer = await current_user_or_none(request)
+    viewer = await current_member_or_none(request)
     db = request.app.state.db
     doc = await _find_company(db, id_or_slug)
     return await _company_to_public(db, doc, viewer)

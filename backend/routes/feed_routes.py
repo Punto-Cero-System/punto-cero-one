@@ -21,6 +21,7 @@ from datetime import datetime, timezone, timedelta
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Request, Response, Cookie, Header, Query, Depends, UploadFile, File
+from services.community_deps import resolve_user_from
 from pydantic import BaseModel
 
 from auth import require_admin
@@ -29,7 +30,7 @@ from services.activities import record as record_activity
 from services.feed_engine import build_for_you_feed
 from services.object_storage import get_storage, app_prefix, ObjectStorageError
 from models_feed import (
-    PostCreate, PostPublic, PostAuthorMini, PostListResponse,
+    PostCreate, PostUpdate, PostPublic, PostAuthorMini, PostListResponse,
     CommentCreate, CommentPublic, CommentListResponse,
     ReactionInput, ReactionKind, TrendingResponse, HashtagStat,
     PostModerationUpdate, ReportCreate,
@@ -51,28 +52,7 @@ async def _current_user_or_none(
     session_token: Optional[str],
     authorization: Optional[str],
 ) -> Optional[dict]:
-    token = None
-    if session_token:
-        token = session_token
-    elif authorization and authorization.lower().startswith("bearer "):
-        token = authorization.split(None, 1)[1].strip() or None
-    if not token:
-        return None
-    db = request.app.state.db
-    session = await db.user_sessions.find_one({"session_token": token}, {"_id": 0})
-    if not session:
-        return None
-    try:
-        exp = session.get("expires_at")
-        expires = datetime.fromisoformat(exp) if isinstance(exp, str) else exp
-        if expires.tzinfo is None:
-            expires = expires.replace(tzinfo=timezone.utc)
-        if expires < datetime.now(timezone.utc):
-            return None
-    except Exception:
-        return None
-    user = await db.users.find_one({"id": session["user_id"]}, {"_id": 0, "password_hash": 0})
-    return user
+    return await resolve_user_from(request.app.state.db, session_token, authorization)
 
 
 async def _require_current_user(
@@ -351,6 +331,7 @@ async def _serialize_post(db, post: dict, viewer: Optional[dict]) -> PostPublic:
         status=post.get("status", "published"),
         created_at=post["created_at"],
         updated_at=post.get("updated_at", post["created_at"]),
+        edited_at=post.get("edited_at"),
     )
 
 
@@ -629,6 +610,42 @@ async def delete_post(
     return {"ok": True}
 
 
+@router.patch("/posts/{post_id}", response_model=PostPublic)
+async def update_post(
+    post_id: str,
+    payload: PostUpdate,
+    request: Request,
+    session_token: Optional[str] = Cookie(default=None),
+    authorization: Optional[str] = Header(default=None),
+):
+    """Edita el texto de una publicación. Solo su autor."""
+    user = await _require_current_user(request, session_token, authorization)
+    db = request.app.state.db
+    post = await db.posts.find_one({"id": post_id, "status": "published"}, {"_id": 0})
+    if not post:
+        raise HTTPException(status_code=404, detail="Publicación no encontrada")
+    if post["author_id"] != user["id"]:
+        raise HTTPException(status_code=403, detail="Solo el autor puede editar esta publicación")
+    body = payload.body.strip()
+    if not body:
+        raise HTTPException(status_code=422, detail="La publicación no puede quedar vacía")
+    old_tags = set(post.get("hashtags") or [])
+    hashtags = _extract_hashtags(body)
+    now = _now()
+    await db.posts.update_one(
+        {"id": post_id},
+        {"$set": {"body": body, "hashtags": hashtags, "updated_at": now, "edited_at": now}},
+    )
+    for tag in set(hashtags) - old_tags:
+        await db.hashtags.update_one(
+            {"tag": tag}, {"$inc": {"posts_total": 1}, "$set": {"last_used": now}}, upsert=True,
+        )
+    for tag in old_tags - set(hashtags):
+        await db.hashtags.update_one({"tag": tag}, {"$inc": {"posts_total": -1}})
+    post.update({"body": body, "hashtags": hashtags, "updated_at": now, "edited_at": now})
+    return await _serialize_post(db, post, user)
+
+
 # ---------------------------------------------------------------------------
 # COMMENTS
 # ---------------------------------------------------------------------------
@@ -646,12 +663,20 @@ async def add_comment(
     # el post existiera y estuviera publicado, así que se podía comentar un
     # post `members` sin haberlo podido leer.
     await _load_visible_post(db, post_id, user, projection={"_id": 0, "id": 1})
+    parent = None
+    if payload.parent_id:
+        parent = await db.post_comments.find_one(
+            {"id": payload.parent_id, "post_id": post_id}, {"_id": 0, "id": 1, "author_id": 1, "parent_id": 1})
+        if not parent:
+            raise HTTPException(status_code=404, detail="Comentario no encontrado")
     doc = {
         "id": new_comment_id(),
         "post_id": post_id,
         "author_id": user["id"],
         "body": payload.body.strip(),
         "created_at": _now(),
+        # Un solo nivel de hilo: responder a una respuesta cuelga del comentario raíz.
+        "parent_id": (parent.get("parent_id") or parent["id"]) if parent else None,
     }
     await db.post_comments.insert_one(doc)
     await db.posts.update_one({"id": post_id}, {"$inc": {"counts.comments": 1}})
@@ -684,6 +709,14 @@ async def add_comment(
             actor={"id": user["id"], "name": user.get("name"), "picture": user.get("picture")},
             subject_type="post", subject_id=post_id, subject_url=f"/?post={post_id}",
         )
+    if parent and parent.get("author_id") not in (user["id"], (post_doc or {}).get("author_id")):
+        await dispatch_notif(
+            db, recipient_id=parent["author_id"], kind="comment",
+            title=f"{user.get('name','Alguien')} respondió tu comentario",
+            body=payload.body[:120],
+            actor={"id": user["id"], "name": user.get("name"), "picture": user.get("picture")},
+            subject_type="post", subject_id=post_id, subject_url=f"/?post={post_id}",
+        )
     # Fan-out @mentions inside the comment body
     await _dispatch_mentions(
         db, body=payload.body,
@@ -693,6 +726,7 @@ async def add_comment(
     return CommentPublic(
         id=doc["id"], post_id=post_id, body=doc["body"],
         author=_author_mini(user), created_at=doc["created_at"],
+        parent_id=doc["parent_id"],
     )
 
 
@@ -725,6 +759,7 @@ async def list_comments(
         items.append(CommentPublic(
             id=d["id"], post_id=d["post_id"], body=d["body"],
             author=_author_mini(author), created_at=d["created_at"],
+            parent_id=d.get("parent_id"),
         ))
     return CommentListResponse(items=items, total=len(items))
 
