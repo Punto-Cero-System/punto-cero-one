@@ -1,8 +1,9 @@
-import React from 'react';
-import { motion } from 'framer-motion';
+import React, { useRef } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ExternalLink, Globe, Layers, Users, Stethoscope, Smile, Brain, HeartPulse } from 'lucide-react';
 import AppIcon from './community/AppIcon';
+import useOrbitalField from './hero/useOrbitalField';
 
 /**
  * PrimarySlides — Punto Cero One's main slider content.
@@ -11,111 +12,246 @@ import AppIcon from './community/AppIcon';
  * feed-friendly composition: full-width, no black gutters, aligned padding,
  * distinct palettes per slide, subtle motion, generous whitespace.
  *
+ * Technological layer (shared by every slide through SlideShell / SlideGrid,
+ * slide contents untouched): orbital particle field with depth and
+ * connections (useOrbitalField — same implementation as HeroSection), fine
+ * technical grid, soft emerald halo, staggered entrance of eyebrow → title →
+ * lead → CTAs, refined CTA hover/focus states. Honours prefers-reduced-motion.
+ *
  * Exports:
  *  - `PRIMARY_SLIDES` — array ready to feed into <SlideCarousel slides={...} />
  */
 
-const SlideShell = ({ background, image, imageOverlay, children, id }) => (
-  <div
-    data-slide-id={id}
-    style={{
-      width: '100%', height: '100%',
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      background,
-      position: 'relative',
-      overflow: 'hidden',
+const EASE = [0.22, 1, 0.36, 1];
+
+/* Scoped styles for the shared technological layer + CTA states. */
+const SLIDE_FX_CSS = `
+  .pc-slide-grid-bg {
+    position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background-image:
+      linear-gradient(rgba(0,200,150,0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,200,150,0.045) 1px, transparent 1px);
+    background-size: 64px 64px;
+    background-position: center center;
+    -webkit-mask-image: radial-gradient(ellipse 70% 65% at 62% 50%, #000 0%, transparent 80%);
+            mask-image: radial-gradient(ellipse 70% 65% at 62% 50%, #000 0%, transparent 80%);
+  }
+  .pc-slide-halo {
+    position: absolute; z-index: 1; pointer-events: none;
+    top: 50%; right: 6%; width: min(560px, 70vw); height: min(560px, 70vw);
+    transform: translateY(-50%); border-radius: 50%;
+    background: radial-gradient(circle, rgba(0,200,150,0.11) 0%, rgba(212,175,55,0.035) 40%, transparent 66%);
+    filter: blur(12px);
+  }
+  .pc-slide-visual { animation: pcSlideVisualIn 1s cubic-bezier(0.22,1,0.36,1) 0.38s both; }
+  @keyframes pcSlideVisualIn {
+    from { opacity: 0; transform: translateY(14px) scale(0.97); filter: blur(6px); }
+    to   { opacity: 1; transform: none; filter: none; }
+  }
+  .pc-slide-cta {
+    position: relative; overflow: hidden; isolation: isolate;
+    transition: transform .3s cubic-bezier(0.22,1,0.36,1), box-shadow .35s ease,
+                border-color .35s ease, background-color .35s ease;
+  }
+  .pc-slide-cta:hover { transform: translateY(-2px); }
+  .pc-slide-cta:active { transform: translateY(0) scale(0.98); }
+  .pc-slide-cta:focus-visible { outline: 2px solid #00C896; outline-offset: 3px; }
+  .pc-slide-cta--primary:hover {
+    box-shadow: 0 14px 36px rgba(0,200,150,0.30), 0 0 0 1px rgba(0,200,150,0.45) !important;
+  }
+  .pc-slide-cta--primary::after {
+    content: ''; position: absolute; top: 0; left: -70%; width: 45%; height: 100%;
+    background: linear-gradient(100deg, transparent, rgba(0,200,150,0.22), transparent);
+    transform: skewX(-20deg); transition: left .75s ease; z-index: -1; pointer-events: none;
+  }
+  .pc-slide-cta--primary:hover::after { left: 125%; }
+  .pc-slide-cta--ghost { -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  .pc-slide-cta--ghost:hover {
+    border-color: rgba(0,200,150,0.6) !important;
+    background: rgba(255,255,255,0.06) !important;
+    box-shadow: inset 0 0 20px rgba(0,200,150,0.08), 0 10px 28px rgba(0,0,0,0.25);
+  }
+  @media (max-width: 900px) {
+    .pc-slide-halo { top: 30%; right: 50%; transform: translate(50%, -50%); width: 80vw; height: 80vw; }
+    .pc-slide-grid-bg {
+      -webkit-mask-image: radial-gradient(ellipse 85% 60% at 50% 40%, #000 0%, transparent 80%);
+              mask-image: radial-gradient(ellipse 85% 60% at 50% 40%, #000 0%, transparent 80%);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pc-slide-visual { animation: none; }
+    .pc-slide-cta, .pc-slide-cta--primary::after { transition: none; }
+    .pc-slide-cta:hover, .pc-slide-cta:active { transform: none; }
+    .pc-slide-cta--primary::after { display: none; }
+  }
+`;
+
+/* Entrance choreography shared by every slide (eyebrow → title → lead → CTAs). */
+const useSlideVariants = () => {
+  const reduce = !!useReducedMotion();
+  const container = {
+    hidden: {},
+    show: { transition: { staggerChildren: reduce ? 0.04 : 0.12, delayChildren: reduce ? 0 : 0.15 } },
+  };
+  const item = reduce
+    ? { hidden: { opacity: 0 }, show: { opacity: 1, transition: { duration: 0.35 } } }
+    : {
+      hidden: { opacity: 0, y: 18, filter: 'blur(6px)' },
+      show: { opacity: 1, y: 0, filter: 'blur(0px)', transition: { duration: 0.8, ease: EASE } },
+    };
+  const title = reduce
+    ? item
+    : {
+      hidden: { opacity: 0, y: 26, filter: 'blur(10px)' },
+      show: { opacity: 1, y: 0, filter: 'blur(0px)', transition: { duration: 1.05, ease: EASE } },
+    };
+  return { container, item, title };
+};
+
+const SlideShell = ({ background, image, imageOverlay, children, id }) => {
+  const hostRef = useRef(null);
+  const canvasRef = useRef(null);
+  const reduceMotion = !!useReducedMotion();
+  useOrbitalField(canvasRef, hostRef, reduceMotion, { density: 0.7 });
+
+  return (
+    <div
+      ref={hostRef}
+      data-slide-id={id}
+      style={{
+        width: '100%', height: '100%',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        background,
+        position: 'relative',
+        overflow: 'hidden',
+        color: '#FFFFFF',
+      }}
+    >
+      <style>{SLIDE_FX_CSS}</style>
+      {image && (
+        <>
+          <div style={{
+            position: 'absolute', inset: 0,
+            backgroundImage: `url(${image})`,
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+            filter: 'saturate(1.1) contrast(1.05)',
+            opacity: 0.55,
+            zIndex: 0,
+          }} />
+          <div style={{
+            position: 'absolute', inset: 0,
+            background: imageOverlay || 'linear-gradient(120deg, rgba(11,31,58,0.85) 0%, rgba(11,31,58,0.55) 55%, rgba(11,31,58,0.9) 100%)',
+            zIndex: 1,
+          }} />
+        </>
+      )}
+      {/* Technological depth layer — grid, orbital field, halo */}
+      <div className="pc-slide-grid-bg" aria-hidden="true" />
+      <canvas
+        ref={canvasRef}
+        aria-hidden="true"
+        data-testid={`slide-orbital-canvas-${id}`}
+        style={{
+          position: 'absolute', inset: 0, width: '100%', height: '100%',
+          zIndex: 1, pointerEvents: 'none',
+        }}
+      />
+      <div className="pc-slide-halo" aria-hidden="true" />
+      {children}
+    </div>
+  );
+};
+
+const SlideGrid = ({ children }) => {
+  const { container } = useSlideVariants();
+  return (
+    <motion.div
+      className="pc-slide-grid"
+      variants={container}
+      initial="hidden"
+      animate="show"
+      style={{
+        width: '100%',
+        maxWidth: 1200,
+        margin: '0 auto',
+        padding: 'clamp(1.75rem, 4vw, 3.5rem)',
+        display: 'grid',
+        gridTemplateColumns: '1.15fr 1fr',
+        gap: 'clamp(1.5rem, 4vw, 3.5rem)',
+        alignItems: 'center',
+        position: 'relative',
+        zIndex: 2,
+      }}
+    >
+      {children}
+      <style>{`
+        @media (max-width: 900px) {
+          .pc-slide-grid { grid-template-columns: 1fr !important; text-align: center; }
+          .pc-slide-visual { order: -1; }
+        }
+      `}</style>
+    </motion.div>
+  );
+};
+
+const Eyebrow = ({ color = '#00C896', children }) => {
+  const { item } = useSlideVariants();
+  return (
+    <motion.div variants={item} style={{
+      display: 'inline-flex', alignItems: 'center', gap: '0.5rem',
+      padding: '0.35rem 0.85rem', borderRadius: 100,
+      background: `${color}14`, border: `1px solid ${color}55`,
+      color, fontSize: '0.62rem', letterSpacing: '0.22em',
+      fontWeight: 700, marginBottom: '1.15rem',
+      WebkitBackdropFilter: 'blur(8px)', backdropFilter: 'blur(8px)',
+    }}>
+      <span style={{
+        width: 6, height: 6, borderRadius: '50%', background: color,
+        boxShadow: `0 0 8px ${color}`,
+      }} />
+      {children}
+    </motion.div>
+  );
+};
+
+const Title = ({ children, gradient }) => {
+  const { title } = useSlideVariants();
+  return (
+    <motion.h2 variants={title} style={{
+      fontFamily: '"Space Grotesk", sans-serif',
+      fontSize: 'clamp(1.85rem, 4.4vw, 3.15rem)',
+      fontWeight: 300, lineHeight: 1.05,
+      letterSpacing: '-0.03em', margin: 0, marginBottom: '1.15rem',
       color: '#FFFFFF',
-    }}
-  >
-    {image && (
-      <>
-        <div style={{
-          position: 'absolute', inset: 0,
-          backgroundImage: `url(${image})`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          filter: 'saturate(1.1) contrast(1.05)',
-          opacity: 0.55,
-          zIndex: 0,
-        }} />
-        <div style={{
-          position: 'absolute', inset: 0,
-          background: imageOverlay || 'linear-gradient(120deg, rgba(11,31,58,0.85) 0%, rgba(11,31,58,0.55) 55%, rgba(11,31,58,0.9) 100%)',
-          zIndex: 1,
-        }} />
-      </>
-    )}
-    {children}
-  </div>
-);
+      background: gradient || 'none',
+      WebkitBackgroundClip: gradient ? 'text' : 'unset',
+      WebkitTextFillColor: gradient ? 'transparent' : '#FFFFFF',
+      backgroundClip: gradient ? 'text' : 'unset',
+    }}>{children}</motion.h2>
+  );
+};
 
-const SlideGrid = ({ children }) => (
-  <div className="pc-slide-grid" style={{
-    width: '100%',
-    maxWidth: 1200,
-    margin: '0 auto',
-    padding: 'clamp(1.75rem, 4vw, 3.5rem)',
-    display: 'grid',
-    gridTemplateColumns: '1.15fr 1fr',
-    gap: 'clamp(1.5rem, 4vw, 3.5rem)',
-    alignItems: 'center',
-    position: 'relative',
-    zIndex: 2,
-  }}>
-    {children}
-    <style>{`
-      @media (max-width: 900px) {
-        .pc-slide-grid { grid-template-columns: 1fr !important; text-align: center; }
-        .pc-slide-visual { order: -1; }
-      }
-    `}</style>
-  </div>
-);
+const Lead = ({ children }) => {
+  const { item } = useSlideVariants();
+  return (
+    <motion.p variants={item} style={{
+      fontSize: 'clamp(0.95rem, 1.3vw, 1.05rem)',
+      lineHeight: 1.65, color: 'rgba(255,255,255,0.72)',
+      fontWeight: 300, margin: 0, marginBottom: '1.6rem',
+      maxWidth: 520,
+    }}>{children}</motion.p>
+  );
+};
 
-const Eyebrow = ({ color = '#00C896', children }) => (
-  <div style={{
-    display: 'inline-flex', alignItems: 'center', gap: '0.5rem',
-    padding: '0.35rem 0.85rem', borderRadius: 100,
-    background: `${color}14`, border: `1px solid ${color}55`,
-    color, fontSize: '0.62rem', letterSpacing: '0.22em',
-    fontWeight: 700, marginBottom: '1.15rem',
-  }}>
-    <span style={{
-      width: 6, height: 6, borderRadius: '50%', background: color,
-      boxShadow: `0 0 8px ${color}`,
-    }} />
-    {children}
-  </div>
-);
-
-const Title = ({ children, gradient }) => (
-  <h2 style={{
-    fontFamily: '"Space Grotesk", sans-serif',
-    fontSize: 'clamp(1.85rem, 4.4vw, 3.15rem)',
-    fontWeight: 300, lineHeight: 1.05,
-    letterSpacing: '-0.03em', margin: 0, marginBottom: '1.15rem',
-    color: '#FFFFFF',
-    background: gradient || 'none',
-    WebkitBackgroundClip: gradient ? 'text' : 'unset',
-    WebkitTextFillColor: gradient ? 'transparent' : '#FFFFFF',
-    backgroundClip: gradient ? 'text' : 'unset',
-  }}>{children}</h2>
-);
-
-const Lead = ({ children }) => (
-  <p style={{
-    fontSize: 'clamp(0.95rem, 1.3vw, 1.05rem)',
-    lineHeight: 1.65, color: 'rgba(255,255,255,0.72)',
-    fontWeight: 300, margin: 0, marginBottom: '1.6rem',
-    maxWidth: 520,
-  }}>{children}</p>
-);
-
-const CtaRow = ({ children }) => (
-  <div style={{ display: 'inline-flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' }}>
-    {children}
-  </div>
-);
+const CtaRow = ({ children }) => {
+  const { item } = useSlideVariants();
+  return (
+    <motion.div variants={item} className="pc-slide-ctas" style={{ display: 'inline-flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' }}>
+      {children}
+    </motion.div>
+  );
+};
 
 const primaryBtnStyle = {
   display: 'inline-flex', alignItems: 'center', gap: '0.45rem',
@@ -132,6 +268,9 @@ const ghostBtnStyle = {
   fontSize: '0.82rem', fontWeight: 600, textDecoration: 'none',
   border: '1px solid rgba(255,255,255,0.28)',
 };
+/* Same styles as before + class hooks for the refined hover / focus states. */
+const primaryBtn = { style: primaryBtnStyle, className: 'pc-slide-cta pc-slide-cta--primary' };
+const ghostBtn = { style: ghostBtnStyle, className: 'pc-slide-cta pc-slide-cta--ghost' };
 
 /* ============================================================================
    SLIDE 1 — Community hero
@@ -168,8 +307,8 @@ const Slide1Community = () => (
           soluciones verticales, espacios operativos y servicios del ecosistema.
         </Lead>
         <CtaRow>
-          <Link to="/capital" style={primaryBtnStyle}>Explorar soluciones <ArrowRight size={14} /></Link>
-          <Link to="https://www.puntocerolegal.com" style={ghostBtnStyle}>Conocer Punto Cero Legal</Link>
+          <Link to="/capital" {...primaryBtn}>Explorar soluciones <ArrowRight size={14} /></Link>
+          <Link to="https://www.puntocerolegal.com" {...ghostBtn}>Conocer Punto Cero Legal</Link>
         </CtaRow>
       </div>
       <div className="pc-slide-visual" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 240 }}>
@@ -238,7 +377,7 @@ const Slide2Vision = () => (
           que permitirá a miles de profesionales, emprendedores y empresas latinoamericanas crecer juntas.
         </Lead>
         <CtaRow>
-          <Link to="/capital" style={primaryBtnStyle}>Ver la visión completa <ArrowRight size={14} /></Link>
+          <Link to="/capital" {...primaryBtn}>Ver la visión completa <ArrowRight size={14} /></Link>
         </CtaRow>
       </div>
       <div className="pc-slide-visual" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
@@ -304,7 +443,7 @@ const Slide3Ecosystem = () => (
           reutilizado por cada vertical de la plataforma.
         </Lead>
         <CtaRow>
-          <a href="#feed" style={primaryBtnStyle}>Explorar verticales <Layers size={14} /></a>
+          <a href="#feed" {...primaryBtn}>Explorar verticales <Layers size={14} /></a>
         </CtaRow>
       </div>
       <div className="pc-slide-visual" style={{
@@ -356,10 +495,10 @@ const Slide4Legal = () => (
           Punto Cero One es el punto de encuentro de quienes ejercen su profesion.
         </Lead>
         <CtaRow>
-          <Link to="/comunidad" style={primaryBtnStyle}>
+          <Link to="/comunidad" {...primaryBtn}>
             Explorar la comunidad <ExternalLink size={14} />
           </Link>
-          <Link to="/noticias" style={ghostBtnStyle}>Ver Noticias</Link>
+          <Link to="/noticias" {...ghostBtn}>Ver Noticias</Link>
         </CtaRow>
       </div>
       <div className="pc-slide-visual" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1.5rem' }}>
@@ -507,7 +646,7 @@ const Slide5Latam = () => (
           por la misma infraestructura. Pronto ingreso al marketplace por país.
         </Lead>
         <CtaRow>
-          <Link to="/capital" style={primaryBtnStyle}>Ver oportunidad regional <Globe size={14} /></Link>
+          <Link to="/capital" {...primaryBtn}>Ver oportunidad regional <Globe size={14} /></Link>
         </CtaRow>
       </div>
       <div className="pc-slide-visual">
@@ -558,8 +697,8 @@ const Slide6Join = () => (
           aplica a vacantes y sé parte de la primera generación del ecosistema latinoamericano.
         </Lead>
         <CtaRow>
-          <Link to="/join" style={primaryBtnStyle}>Crear mi cuenta <ArrowRight size={14} /></Link>
-          <a href="#feed" style={ghostBtnStyle}>Explorar el feed <Users size={14} /></a>
+          <Link to="/join" {...primaryBtn}>Crear mi cuenta <ArrowRight size={14} /></Link>
+          <a href="#feed" {...ghostBtn}>Explorar el feed <Users size={14} /></a>
         </CtaRow>
       </div>
       <div className="pc-slide-visual" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', maxWidth: 420, margin: '0 auto' }}>
@@ -657,7 +796,7 @@ const Slide7Medical = () => (
         <CtaRow>
           <Link
             to="/empresas"
-            style={primaryBtnStyle}
+            {...primaryBtn}
             data-testid="slide-medical-cta"
             >
             Explorar empresas <ExternalLink size={14} />

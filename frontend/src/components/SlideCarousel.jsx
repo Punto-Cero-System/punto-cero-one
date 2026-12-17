@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 /**
@@ -70,6 +70,9 @@ const SlideCarousel = ({
   if (!total) return null;
 
   return (
+    // reducedMotion="user": honours prefers-reduced-motion for every slide
+    // animation (transforms off, opacity fades kept).
+    <MotionConfig reducedMotion="user">
     <section
       id={id}
       aria-label={label}
@@ -87,8 +90,8 @@ const SlideCarousel = ({
         isolation: 'isolate',
       }}
     >
-      {/* Slides */}
-      <AnimatePresence mode="wait">
+      {/* Slides — cross-fade (outgoing and incoming overlap, no blank gap) */}
+      <AnimatePresence>
         <motion.div
           key={slides[index].key}
           initial={{ opacity: 0, scale: 1.02 }}
@@ -191,6 +194,7 @@ const SlideCarousel = ({
         </div>
       )}
     </section>
+    </MotionConfig>
   );
 };
 
