@@ -302,7 +302,7 @@ MICROSOFT_CLIENT_SECRET=
 
 Redirect URIs a registrar en cada portal (misma pauta que Wave 8B):
 - `https://puntoceromultiservicios.com/api/community/auth/oauth/{provider}/callback`
-- `https://future-core-5.preview.emergentagent.com/api/community/auth/oauth/{provider}/callback`
+- `https://cero-uno-landing--6moathgk.preview.emergentagent.com/api/community/auth/oauth/{provider}/callback`
 
 ### Testing
 - `testing_agent_v3_fork` iteración 27 — **0 bugs**.

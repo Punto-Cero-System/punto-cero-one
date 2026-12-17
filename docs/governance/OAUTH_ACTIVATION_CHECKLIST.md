@@ -1,7 +1,7 @@
 # OAUTH ACTIVATION CHECKLIST — PUNTO CERO ONE
 
 > Documento de solo lectura. No modifica código, no ejecuta despliegues.
-> Fecha de revisión: 2026-08-03 · Preview: `https://future-core-5.preview.emergentagent.com` · Producción: `https://puntoceromultiservicios.com`
+> Fecha de revisión: 2026-08-03 · Preview: `https://cero-uno-landing--6moathgk.preview.emergentagent.com` · Producción: `https://puntoceromultiservicios.com`
 
 ---
 
@@ -77,7 +77,7 @@ Convenciones:
 - `PUBLIC_APP_URL` (ya presente; usada para construir la Redirect URI)
 
 **5. Redirect URI exacta**
-- Preview: `https://future-core-5.preview.emergentagent.com/api/community/auth/oauth/linkedin/callback`
+- Preview: `https://cero-uno-landing--6moathgk.preview.emergentagent.com/api/community/auth/oauth/linkedin/callback`
 - Producción: `https://puntoceromultiservicios.com/api/community/auth/oauth/linkedin/callback`
 
 Ambas deben registrarse en el LinkedIn Developer Portal → App → Auth → "Authorized redirect URLs".
@@ -129,7 +129,7 @@ Ambas deben registrarse en el LinkedIn Developer Portal → App → Auth → "Au
 - `PUBLIC_APP_URL`
 
 **5. Redirect URI exacta**
-- Preview: `https://future-core-5.preview.emergentagent.com/api/community/auth/oauth/microsoft/callback`
+- Preview: `https://cero-uno-landing--6moathgk.preview.emergentagent.com/api/community/auth/oauth/microsoft/callback`
 - Producción: `https://puntoceromultiservicios.com/api/community/auth/oauth/microsoft/callback`
 
 Registrar en Azure Portal → App registrations → tu app → Authentication → Platform "Web" → Redirect URIs.

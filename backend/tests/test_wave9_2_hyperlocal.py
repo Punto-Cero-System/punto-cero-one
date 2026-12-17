@@ -4,7 +4,7 @@ import sys
 import pytest
 import requests
 
-BASE_URL = os.environ.get('REACT_APP_BACKEND_URL', 'https://future-core-5.preview.emergentagent.com').rstrip('/')
+BASE_URL = os.environ.get('REACT_APP_BACKEND_URL', 'https://cero-uno-landing--6moathgk.preview.emergentagent.com').rstrip('/')
 
 sys.path.insert(0, '/app/backend')
 

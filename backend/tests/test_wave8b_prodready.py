@@ -16,7 +16,7 @@ import requests
 from dotenv import load_dotenv
 
 load_dotenv("/app/backend/.env")
-BASE = os.environ.get("REACT_APP_BACKEND_URL", "https://future-core-5.preview.emergentagent.com").rstrip("/")
+BASE = os.environ.get("REACT_APP_BACKEND_URL", "https://cero-uno-landing--6moathgk.preview.emergentagent.com").rstrip("/")
 ADMIN_EMAIL = "admin@puntocerosystem.com"
 ADMIN_PASSWORD = "PuntoCero2026Admin"
 

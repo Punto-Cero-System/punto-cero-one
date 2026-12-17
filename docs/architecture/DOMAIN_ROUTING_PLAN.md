@@ -54,8 +54,8 @@ Todos los cambios son **aditivos** — no se elimina código existente.
 
 | Variable | Preview | Producción raíz | Producción Medical | Notas |
 |---|---|---|---|---|
-| `REACT_APP_BACKEND_URL` | `https://future-core-5.preview.emergentagent.com` | `https://puntocerosystem.com` | `https://medical.puntocerosystem.com` | El frontend habla siempre al mismo host que sirve — el ingress rutea `/api/*` al backend interno. |
-| `REACT_APP_APP_PUBLIC_URL` **(nuevo)** | `https://future-core-5.preview.emergentagent.com` | `https://puntocerosystem.com` | `https://medical.puntocerosystem.com` | URL absoluta del shell para meta tags, OG, canonical. |
+| `REACT_APP_BACKEND_URL` | `https://cero-uno-landing--6moathgk.preview.emergentagent.com` | `https://puntocerosystem.com` | `https://medical.puntocerosystem.com` | El frontend habla siempre al mismo host que sirve — el ingress rutea `/api/*` al backend interno. |
+| `REACT_APP_APP_PUBLIC_URL` **(nuevo)** | `https://cero-uno-landing--6moathgk.preview.emergentagent.com` | `https://puntocerosystem.com` | `https://medical.puntocerosystem.com` | URL absoluta del shell para meta tags, OG, canonical. |
 | `REACT_APP_DEFAULT_VERTICAL` **(nuevo, opcional)** | `one` | `one` | `medical` | Fallback si `SubdomainRouter` no reconoce el host (útil en preview). |
 | `WDS_SOCKET_PORT` | `443` | (no aplica en build) | (no aplica en build) | Sin cambios |
 
@@ -71,7 +71,7 @@ Todos los cambios son **aditivos** — no se elimina código existente.
 | `COOKIE_DOMAIN` **(nuevo)** | *(sin definir)* | `.puntocerosystem.com` | Prefijo con punto = incluye todos los subdominios. |
 | `COOKIE_SAMESITE` | `none` | `none` | Sin cambios (cross-site necesita None + Secure). |
 | `COOKIE_SECURE` | `1` | `1` | Sin cambios. |
-| `PUBLIC_APP_URL` | `https://future-core-5.preview.emergentagent.com` | `https://puntocerosystem.com` | Se usa para OAuth callback. Ver 3.3. |
+| `PUBLIC_APP_URL` | `https://cero-uno-landing--6moathgk.preview.emergentagent.com` | `https://puntocerosystem.com` | Se usa para OAuth callback. Ver 3.3. |
 | `JWT_SECRET` (rebautizar) → **`SECRET_KEY`** *(opcional, alias)* | (valor actual) | Nuevo secret rotado en despliegue | Renombrar en `.env` como alias; retro-compat leyendo ambos. |
 | `LINKEDIN_CLIENT_ID` / `LINKEDIN_CLIENT_SECRET` | (test app) | (prod app) | Cliente distinto en cada entorno. |
 | `FACEBOOK_APP_ID` / `FACEBOOK_APP_SECRET` | (test app) | (prod app) | Idem. |

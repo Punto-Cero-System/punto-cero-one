@@ -3,7 +3,7 @@ import os
 import re
 import requests
 
-BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "https://future-core-5.preview.emergentagent.com").rstrip("/")
+BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "https://cero-uno-landing--6moathgk.preview.emergentagent.com").rstrip("/")
 
 TEST_BODY_RE = re.compile(r"^\s*(?:case\s?\d+|mixedfeedcase\b|list-endpoint-check\b|mixed-feed image\b|📷)\s*$", re.IGNORECASE)
 
