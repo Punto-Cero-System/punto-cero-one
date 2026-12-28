@@ -190,6 +190,10 @@ async def ensure_indexes():
     await db.users.create_index(
         "invitation_token", unique=True, partialFilterExpression={"invitation_token": {"$type": "string"}}
     )
+    # Growth invite codes — sparse so users without invite_code don't collide.
+    await db.users.create_index(
+        "invite_code", unique=True, partialFilterExpression={"invite_code": {"$type": "string"}}
+    )
     # Categories
     await db.categories.create_index("key", unique=True)
     await db.categories.create_index("group")
@@ -202,10 +206,13 @@ async def ensure_indexes():
     await db.posts.create_index("hashtags")
     await db.posts.create_index("category_key")
     await db.posts.create_index("status")
+    await db.posts.create_index([("status", 1), ("created_at", -1)])
+    await db.posts.create_index("author_id")
     await db.post_comments.create_index("post_id")
     await db.post_reactions.create_index([("post_id", 1), ("user_id", 1)], unique=True)
     await db.post_saves.create_index([("post_id", 1), ("user_id", 1)], unique=True)
     await db.post_views.create_index([("post_id", 1), ("session_id", 1)], unique=True)
+    await db.post_views.create_index([("post_id", 1), ("user_id", 1)])
     await db.hashtags.create_index("tag", unique=True)
     # Business core
     await db.companies.create_index("id", unique=True)

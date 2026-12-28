@@ -462,6 +462,7 @@ async def _upsert_user_from_identity(
         "created_at": now,
         "last_login_at": now,
     }
+    doc["invite_code"] = _make_invite_code(doc)
     await db.users.insert_one(doc)
     # Fire-and-forget welcome email (soft-fails if provider not configured).
     try:
@@ -774,6 +775,7 @@ async def register_email(
             "created_at": now,
             "last_login_at": now,
         }
+        user_doc["invite_code"] = _make_invite_code(user_doc)
         await db.users.insert_one(user_doc)
         # Growth — credit the referrer if a valid invite code came in.
         if payload.invite_code:
@@ -1205,25 +1207,50 @@ async def _credit_invite(db, invite_code: str, invited_user: dict) -> None:
     code = invite_code.strip().upper()
     if not code or len(code) < 6:
         return
-    # Find the referrer whose code matches. We iterate `users` sparingly —
-    # invite codes are derived from the user id so a hash-and-match on
-    # server startup would be another option, but this is fine at community
-    # scale.
-    async for u in db.users.find({"role": {"$ne": "admin"}, "is_deleted": {"$ne": True}},
-                                   {"_id": 0, "id": 1, "email": 1}):
-        if _make_invite_code(u) == code:
-            await db.invite_redemptions.update_one(
-                {"invited_user_id": invited_user["id"]},
-                {"$setOnInsert": {
-                    "invited_user_id": invited_user["id"],
-                    "invited_email": invited_user.get("email"),
-                    "referrer_id": u["id"],
-                    "code": code,
-                    "created_at": _now_iso(),
-                }},
-                upsert=True,
+    referrer = await db.users.find_one(
+        {"invite_code": code, "role": {"$ne": "admin"}, "is_deleted": {"$ne": True}},
+        {"_id": 0, "id": 1},
+    )
+    if not referrer:
+        # Backfill: users created before invite_code was persisted at signup.
+        # Backfill limited to 100 users to avoid full scan per invitation.
+        # Uses atomic update_one with $exists: False to prevent race conditions.
+        async for u in db.users.find(
+            {"invite_code": {"$exists": False}, "role": {"$ne": "admin"},
+             "is_deleted": {"$ne": True}},
+            {"_id": 0, "id": 1, "email": 1},
+        ).limit(100):
+            ic = _make_invite_code(u)
+            result = await db.users.update_one(
+                {"id": u["id"], "invite_code": {"$exists": False}},
+                {"$set": {"invite_code": ic}},
             )
+            if result.matched_count > 0 and ic == code:
+                referrer = u
+            if referrer:
+                break
+        if not referrer:
             return
+    # Escribe el redemption con manejo seguro de clave duplicada.
+    # El índice único en `invited_user_id` puede fallar por escritura corrida;
+    # atrapamos el error y solo registramos el evento (idempotente).
+    try:
+        await db.invite_redemptions.update_one(
+            {"invited_user_id": invited_user["id"]},
+            {"$setOnInsert": {
+                "invited_user_id": invited_user["id"],
+                "invited_email": invited_user.get("email"),
+                "referrer_id": referrer["id"],
+                "code": code,
+                "created_at": _now_iso(),
+            }},
+            upsert=True,
+        )
+    except Exception:  # pragma: no cover - error de BD atípico
+        # En caso de DuplicateKeyError u otros fallos de escritura, registramos
+        # y continuamos: la idempotencia por `invited_user_id` ya garantiza que
+        # no se doble cuenta.
+        logger.info("invite redemption skip (duplicate/concurrent): code=%s user=%s", code, invited_user.get("id"))
 
 
 @router.get("/me/invite")
@@ -1235,6 +1262,8 @@ async def get_me_invite(
     user = await _get_current_user(request, session_token, authorization)
     db = request.app.state.db
     code = _make_invite_code(user)
+    if not user.get("invite_code"):
+        await db.users.update_one({"id": user["id"]}, {"$set": {"invite_code": code}})
     public_url = (os.environ.get("PUBLIC_APP_URL") or "").rstrip("/")
     url = f"{public_url}/join?invite={code}" if public_url else f"/join?invite={code}"
     invited_registered = await db.invite_redemptions.count_documents({"referrer_id": user["id"]})

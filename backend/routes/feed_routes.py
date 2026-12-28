@@ -91,6 +91,11 @@ def _extract_hashtags(body: str) -> list[str]:
 # and would cause false-positive notifications.
 _MENTION_RE = re.compile(r"@(user_[a-f0-9]{12})")
 
+_TEST_POST_BODY_RE = re.compile(
+    r"^\s*(?:case\s?\d+|mixedfeedcase\b|list-endpoint-check\b|mixed-feed image\b|📷)\s*$",
+    re.IGNORECASE,
+)
+
 
 def _extract_mentions(body: str) -> list[str]:
     if not body:
@@ -532,35 +537,20 @@ async def list_posts(
     else:
         query["visibility"] = vis_clause["visibility"]
 
-    cursor_docs = db.posts.find(query, {"_id": 0}).sort("created_at", -1).limit((limit + 1) * 3)
-    raw_docs = [d async for d in cursor_docs]
-    # Hide test-artifact posts from anyone who isn't an admin. Same regex as
-    # content_sources_routes._TEST_POST_BODY_RE — kept inline (very small)
-    # to avoid a cross-module import in the hot list path.
     is_admin = bool(viewer and viewer.get("role") == "admin")
     if not is_admin:
-        import re as _re
-        _TEST = _re.compile(
-            r"^\s*(?:case\s?\d+|mixedfeedcase\b|list-endpoint-check\b|mixed-feed image\b|📷)\s*$",
-            _re.IGNORECASE,
-        )
-        # Collect author emails in one round-trip so we can skip test-e2e authors.
-        author_ids = list({d.get("author_id") for d in raw_docs if d.get("author_id")})
-        emails_by_id: dict[str, str] = {}
-        if author_ids:
-            async for u in db.users.find(
-                {"id": {"$in": author_ids}}, {"_id": 0, "id": 1, "email": 1}
-            ):
-                emails_by_id[u["id"]] = (u.get("email") or "")
-        def _keep(d: dict) -> bool:
-            body = (d.get("body") or "").strip()
-            if body and _TEST.match(body):
-                return False
-            email = emails_by_id.get(d.get("author_id") or "", "")
-            if email.endswith(".test-e2e.com"):
-                return False
-            return True
-        raw_docs = [d for d in raw_docs if _keep(d)]
+        query["body"] = {"$not": _TEST_POST_BODY_RE}
+        # siempre aplicamos la exclusión de test-e2e para non-admins (aunque venga author_id explícito)
+            test_author_ids = [
+                u["id"] async for u in db.users.find(
+                    {"email": {"$regex": r"\.test-e2e\.com$"}},
+                    {"_id": 0, "id": 1},
+                )
+            ]
+            if test_author_ids:
+                query["author_id"] = {"$nin": test_author_ids}
+    cursor_docs = db.posts.find(query, {"_id": 0}).sort("created_at", -1).limit(limit + 1)
+    raw_docs = [d async for d in cursor_docs]
     has_more = len(raw_docs) > limit
     docs = raw_docs[:limit]
     items = [await _serialize_post(db, d, viewer) for d in docs]
@@ -630,6 +620,7 @@ async def update_post(
     if not body:
         raise HTTPException(status_code=422, detail="La publicación no puede quedar vacía")
     old_tags = set(post.get("hashtags") or [])
+    old_mentions = set(_extract_mentions(post.get("body") or ""))
     hashtags = _extract_hashtags(body)
     now = _now()
     await db.posts.update_one(
@@ -642,6 +633,15 @@ async def update_post(
         )
     for tag in old_tags - set(hashtags):
         await db.hashtags.update_one({"tag": tag}, {"$inc": {"posts_total": -1}})
+    new_mentions = set(_extract_mentions(body))
+    added_mentions = new_mentions - old_mentions
+    if added_mentions:
+        filtered = " ".join(f"@{m}" for m in added_mentions)
+        await _dispatch_mentions(
+            db, body=filtered,
+            actor={"id": user["id"], "name": user.get("name"), "picture": user.get("picture")},
+            subject_id=post_id, subject_type="post",
+        )
     post.update({"body": body, "hashtags": hashtags, "updated_at": now, "edited_at": now})
     return await _serialize_post(db, post, user)
 
@@ -1025,6 +1025,7 @@ async def report_post(
 ):
     viewer = await _current_user_or_none(request, session_token, authorization)
     db = request.app.state.db
+    await _load_visible_post(db, post_id, viewer)
     await db.post_reports.insert_one({
         "post_id": post_id,
         "reporter_id": viewer["id"] if viewer else None,
