@@ -42,6 +42,26 @@ def _log_event(kind: str, payload: Dict[str, Any]) -> None:
         del _events[: len(_events) - 1000]
 
 
+def validate_access_intent(subject_id, space_key, entitlements, status, *, allow_non_live=False):
+    if not is_valid_entity_id(subject_id):
+        # Fail-closed (FASE 1.2): sin `entity_id` canonico valido no hay sujeto.
+        # Cubre None, "", "anonymous" y email. Reutiliza PermissionError -> 403.
+        raise PermissionError("invalid_subject")
+
+    space = get_space(space_key)
+    if not space:
+        raise ValueError(f"unknown_space:{space_key}")
+    if space.get("core_id") != CORE_OPERATIVO_UNICO:
+        raise ValueError("forbidden_core")
+    subject = build_subject(subject_id, entitlements, status)
+    decision = can(subject, space.get("permission", ""), {"allow_non_live": allow_non_live})
+    if decision != "allow":
+        _log_event("intent_denied", {"subject_id": subject_id, "space_key": space_key})
+        raise PermissionError("denied")
+
+    return space
+
+
 def create_access_intent(
     *,
     subject_id: str,
@@ -60,23 +80,7 @@ def create_access_intent(
     contrato HTTP actual no cambia y ningun consumidor se rompe. Cuando el
     endpoint propague el estado, la suspension cortara tambien los intents.
     """
-    if not is_valid_entity_id(subject_id):
-        # Fail-closed (FASE 1.2): sin `entity_id` canonico valido no hay sujeto.
-        # Cubre None, "", "anonymous" y email. Reutiliza PermissionError -> 403.
-        raise PermissionError("invalid_subject")
-
-    space = get_space(space_key)
-    if not space:
-        raise ValueError(f"unknown_space:{space_key}")
-    if space.get("core_id") != CORE_OPERATIVO_UNICO:
-        raise ValueError("forbidden_core")
-    subject = build_subject(subject_id, entitlements, status)
-    # El intent puede prepararse para espacios declared (preview) pero el
-    # guard de apertura real sigue siendo can() en el router de entrada.
-    decision = can(subject, space.get("permission", ""), {"allow_non_live": True})
-    if decision != "allow":
-        _log_event("intent_denied", {"subject_id": subject_id, "space_key": space_key})
-        raise PermissionError("denied")
+    space = validate_access_intent(subject_id, space_key, entitlements, status, allow_non_live=True)
 
     _prune()
     code = secrets.token_urlsafe(24)

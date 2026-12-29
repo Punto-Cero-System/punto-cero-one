@@ -19,7 +19,7 @@ export default function UniversalEntry() {
       const { spaces } = await fetchSpaces();
       await hydrateSession({ user, token, entitlements, workspaces: spaces ?? [] });
       if (!(await launchVertical('legal'))) {
-        setError('No se pudo abrir el Workspace de Legal. Vuelve a intentarlo.');
+        setError('One no pudo confirmar el acceso entre dominios. Puedes iniciar sesión en Legal con su acceso habitual.');
       }
     } catch {
       setError('El acceso a Legal no está disponible en este momento.');

@@ -43,8 +43,8 @@ export const CommunityAuthProvider = ({ children }) => {
   const setUserFromCallback = (u) => setUser(u);
 
   const logout = async () => {
-    await authService.logout().catch(() => {});
-    universalLogout();
+    await universalLogout();
+    await authService.logout();
     setUser(null);
   };
 

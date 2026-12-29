@@ -16,6 +16,7 @@ ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
 
 from fastapi import FastAPI, APIRouter
+from fastapi.responses import JSONResponse
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 
@@ -59,6 +60,7 @@ from routes.content_sources_routes import router as content_sources_router
 from routes.groups_routes import router as groups_router
 from routes.activities_routes import router as activities_router
 from routes.access_bridge_routes import router as access_bridge_router
+from routes.assistant_routes import router as assistant_router
 from services.growth.scheduler import scheduler as growth_scheduler
 from services.system_identity import ensure_indexes as ensure_system_identity_indexes
 from services.discovery.seeder import seed_public_entities
@@ -103,8 +105,8 @@ async def health():
     try:
         await db.command("ping")
         return {"status": "ok", "db": "connected"}
-    except Exception as e:
-        return {"status": "degraded", "db": "unreachable", "error": str(e)}
+    except Exception:
+        return JSONResponse({"status": "degraded", "db": "unreachable"}, status_code=503)
 
 
 # -------------------- Routers --------------------
@@ -146,14 +148,34 @@ app.include_router(content_sources_router)
 app.include_router(groups_router)
 app.include_router(activities_router)
 app.include_router(access_bridge_router)
+app.include_router(assistant_router)
 
 
 # -------------------- CORS --------------------
+allowed_origins = [origin.strip() for origin in os.getenv("CORS_ORIGINS", "").split(",")
+                   if origin.strip() and origin.strip() not in ("*", "null")]
+
+
+@app.middleware("http")
+async def protect_browser_writes(request, call_next):
+    if request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD", "OPTIONS"):
+        origin = request.headers.get("origin")
+        fetch_site = request.headers.get("sec-fetch-site")
+        if (origin is not None and origin not in allowed_origins) or (
+            origin is None and fetch_site == "cross-site"
+        ):
+            return JSONResponse({"detail": "Origen no autorizado"}, status_code=403)
+    response = await call_next(request)
+    if (request.url.path.startswith(("/api/auth/", "/api/community/auth/", "/api/access/", "/api/assistant/"))
+            or "authorization" in request.headers or "session_token" in request.cookies):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=[origin.strip() for origin in os.getenv("CORS_ORIGINS", "").split(",")
-                   if origin.strip() and origin.strip() != "*"],
+    allow_origins=allowed_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -161,6 +183,8 @@ app.add_middleware(
 
 # -------------------- Startup: indexes + admin seed --------------------
 async def ensure_indexes():
+    await db.workspace_intents.create_index("expires_at", expireAfterSeconds=0)
+    await db.revoked_access_tokens.create_index("expires_at", expireAfterSeconds=0)
     await db.users.create_index("email", unique=True)
     await db.users.create_index("id", unique=True)
     await db.investor_requests.create_index("id", unique=True)

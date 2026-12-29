@@ -41,6 +41,7 @@ const initialState = {
 
 let state = { ...initialState };
 let hydrated = false;
+let sessionVersion = 0;
 let detectorStarted = false;
 const listeners = new Set();
 
@@ -58,6 +59,12 @@ const setState = (patch) => {
   state = { ...state, ...patch };
   notify();
 };
+
+export function clearSession() {
+  sessionVersion += 1;
+  hydrated = false;
+  setState({ ...initialState });
+}
 
 /** Estado vigente de la sesión del ecosistema. */
 export function getSessionState() {
@@ -84,6 +91,7 @@ function entryHost() {
  * de red conservan el estado previo (nunca lanza).
  */
 export async function hydrateSession({ user, token, entitlements, workspaces } = {}) {
+  const version = sessionVersion;
   const patch = {};
   if (user !== undefined) patch.user = user;
   if (token !== undefined) patch.session = { active: Boolean(token) };
@@ -96,7 +104,9 @@ export async function hydrateSession({ user, token, entitlements, workspaces } =
     setState({ workspaces: Array.isArray(workspaces) ? workspaces : [] });
   } else {
     try {
-      setState({ workspaces: (await fetchSpaces()).spaces || [] });
+      const { spaces } = await fetchSpaces();
+      if (version !== sessionVersion) return state;
+      setState({ workspaces: spaces || [] });
     } catch {
       // Registry inaccesible: se conserva el estado previo (inicial: []).
     }
@@ -104,12 +114,15 @@ export async function hydrateSession({ user, token, entitlements, workspaces } =
 
   if (entitlements === undefined) {
     try {
-      setState({ entitlements: (await fetchEntitlements()).entitlements || [] });
+      const result = await fetchEntitlements();
+      if (version !== sessionVersion) return state;
+      setState({ entitlements: result.entitlements || [] });
     } catch {
       // Bridge de entitlements inaccesible: se conserva el estado previo.
     }
   }
 
+  if (version !== sessionVersion) return state;
   hydrated = true;
   startVerticalOpenDetector();
   return state;
@@ -163,6 +176,7 @@ function findSpace(spaceKey) {
  * no se posee el entitlement o el Bridge no responde → permanecer en System.
  */
 export async function requestVertical(spaceKey, context = {}) {
+  const version = sessionVersion;
   if (!hydrated) {
     try {
       await hydrateSession({});
@@ -179,7 +193,8 @@ export async function requestVertical(spaceKey, context = {}) {
       entry_host: entryHost(),
       ...context,
     });
-    const code = payload?.intent?.intent_code;
+    if (version !== sessionVersion || payload?.intent?.handoff_available !== true) return null;
+    const code = payload.intent.intent_code;
     const url = buildLaunchUrl(space.entry_url, code);
     if (!url) return null;
     setState({ activeVertical: space.space_key });

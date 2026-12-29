@@ -1,20 +1,4 @@
-"""
-FASE 3G - Tests de caracterizacion de la politica de acceso.
-
-CONGELAN el comportamiento ACTUAL de `entitlement_service` y del Identity
-Contract ANTES de cualquier cambio de politica para Registro Universal.
-
-REGLA DE ORO: estos tests NO describen lo que la politica DEBERIA ser.
-Describen lo que hoy HACE, incluidas las decisiones que se intends cambiar
-en la Fase 4 (p. ej. `role` otorga espacios, `comunidad` es incondicional).
-
-Cuando la politica cambie deliberadamente, estos tests deben FALLAR primero.
-Ese fallo es la senal de que el cambio es consciente. No se "arreglan"
-ajustando expectativas sin registrar la decision.
-
-Verificado empiricamente contra el codigo real. Sin cambios de logica, sin
-JWT, sin datos reales, sin migraciones.
-"""
+"""Caracterización de la política vigente D1/D2. El rol técnico no concede espacios."""
 import sys
 from pathlib import Path
 
@@ -54,20 +38,14 @@ def spaces_of(entitlements):
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestEntitlementPorRol:
-    """COMPORTAMIENTO ACTUAL: `role` OTORGA espacios via _ROLE_TO_SPACES.
+    def test_admin_sin_vertical_recibe_comunidad(self, subject):
+        assert get_entitlements(subject_id=subject, role="admin") == [COMUNIDAD]
 
-    Es uno de los tres problemas que la Fase 3F detecto. Se congela tal cual
-    para que el cambio de politica en Fase 4 sea visible como fallo.
-    """
-
-    def test_admin_otorga_legal_y_comunidad(self, subject):
-        assert get_entitlements(subject_id=subject, role="admin") == [LEGAL, COMUNIDAD]
-
-    def test_investor_otorga_empresa_y_comunidad(self, subject):
-        assert get_entitlements(subject_id=subject, role="investor") == [EMPRESA, COMUNIDAD]
+    def test_investor_sin_organizacion_recibe_comunidad(self, subject):
+        assert get_entitlements(subject_id=subject, role="investor") == [COMUNIDAD]
 
     def test_admin_y_admin_vertical_legal_no_duplica(self, subject):
-        """`_grant` deduplica: legal por rol y por vertical cuentan una vez."""
+        """`_grant` deduplica: el rol no afecta el permiso de la vertical."""
         entitlements = get_entitlements(subject_id=subject, role="admin", verticals=["legal"])
         assert entitlements == [LEGAL, COMUNIDAD]
         assert entitlements.count(LEGAL) == 1
@@ -80,11 +58,11 @@ class TestEntitlementPorRol:
         assert get_entitlements(subject_id=subject, role=None) == [COMUNIDAD]
 
     def test_rol_es_case_insensitive(self, subject):
-        assert get_entitlements(subject_id=subject, role="ADMIN") == [LEGAL, COMUNIDAD]
-        assert get_entitlements(subject_id=subject, role="Investor") == [EMPRESA, COMUNIDAD]
+        assert get_entitlements(subject_id=subject, role="ADMIN") == [COMUNIDAD]
+        assert get_entitlements(subject_id=subject, role="Investor") == [COMUNIDAD]
 
     def test_rol_con_espacios_al_rededor_se_normaliza(self, subject):
-        assert get_entitlements(subject_id=subject, role="  admin  ") == [LEGAL, COMUNIDAD]
+        assert get_entitlements(subject_id=subject, role="  admin  ") == [COMUNIDAD]
 
     def test_admin_mas_vertical_medical_agrega_medical(self, subject):
         """El rol aporta legal; la vertical aporta medical. Se acumulan."""
@@ -133,12 +111,12 @@ class TestReglaComunidad:
         assert COMUNIDAD not in get_entitlements(subject_id="", role="admin")
 
     def test_comunidad_es_ultimo_en_el_orden(self, subject):
-        """Orden estable: verticales, organizaciones, rol, y comunidad al final."""
+        """Orden estable: verticales, organizaciones y comunidad al final."""
         entitlements = get_entitlements(
             subject_id=subject, role="admin", verticals=["medical"],
             organizations=[{"company_id": "c1"}],
         )
-        assert entitlements == [MEDICAL, EMPRESA, LEGAL, COMUNIDAD]
+        assert entitlements == [MEDICAL, EMPRESA, COMUNIDAD]
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -205,22 +183,22 @@ MATRIZ_DE_REFERENCIA = [
     # (nombre, kwargs parciales, entitlements esperados, spaces esperados)
     ("admin sin verticales",
      {"role": "admin"},
-     [LEGAL, COMUNIDAD], ["legal", "comunidad"]),
+     [COMUNIDAD], ["comunidad"]),
     ("investor sin verticales",
      {"role": "investor"},
-     [EMPRESA, COMUNIDAD], ["empresa", "comunidad"]),
+     [COMUNIDAD], ["comunidad"]),
     ("admin + vertical legal",
      {"role": "admin", "verticals": ["legal"]},
      [LEGAL, COMUNIDAD], ["legal", "comunidad"]),
     ("investor + vertical medical",
      {"role": "investor", "verticals": ["medical"]},
-     [MEDICAL, EMPRESA, COMUNIDAD], ["medical", "empresa", "comunidad"]),
+     [MEDICAL, COMUNIDAD], ["medical", "comunidad"]),
     ("admin + org vertical empresa",
      {"role": "admin", "organizations": [{"vertical": "empresa", "company_id": "c1"}]},
-     [EMPRESA, LEGAL, COMUNIDAD], ["empresa", "legal", "comunidad"]),
+     [EMPRESA, COMUNIDAD], ["empresa", "comunidad"]),
     ("admin + org solo company_id",
      {"role": "admin", "organizations": [{"company_id": "c9"}]},
-     [EMPRESA, LEGAL, COMUNIDAD], ["empresa", "legal", "comunidad"]),
+     [EMPRESA, COMUNIDAD], ["empresa", "comunidad"]),
     ("sin rol ni verticales",
      {},
      [COMUNIDAD], ["comunidad"]),
@@ -235,7 +213,7 @@ MATRIZ_DE_REFERENCIA = [
      [LEGAL], ["legal"]),
     ("subject_id vacio",
      {"subject_id": "", "role": "admin"},
-     [LEGAL], ["legal"]),
+     [], []),
 ]
 
 

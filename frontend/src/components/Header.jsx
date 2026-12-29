@@ -40,8 +40,12 @@ const Header = () => {
 
   const handleLogout = async () => {
     setProfileMenuOpen(false);
-    try { await logout(); } catch { /* noop */ }
-    navigate('/', { replace: true });
+    try {
+      await logout();
+      navigate('/', { replace: true });
+    } catch {
+      window.alert('No se pudo confirmar el cierre de sesión. Inténtalo de nuevo.');
+    }
   };
 
   return (

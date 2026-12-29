@@ -10,7 +10,7 @@ from auth import (
     create_access_token,
     get_current_user,
     bearer_scheme,
-    decode_token,
+    revoke_access_token,
 )
 from models import LoginInput, LoginResponse, UserPublic
 from services.community_deps import current_user_or_none
@@ -24,9 +24,6 @@ BRUTE_FORCE_WINDOW_MIN = 15
 
 
 def _client_ip(request: Request) -> str:
-    fwd = request.headers.get("x-forwarded-for", "")
-    if fwd:
-        return fwd.split(",")[0].strip()
     return request.client.host if request.client else "unknown"
 
 
@@ -112,30 +109,19 @@ async def me(user: dict = Depends(get_current_user)):
 
 
 @router.post("/logout")
-async def logout(user: dict = Depends(get_current_user)):
-    # Stateless JWT — client discards token. Endpoint exists for consistency.
+async def logout(request: Request, creds=Depends(bearer_scheme)):
+    if creds is None:
+        raise HTTPException(status_code=401, detail="No autenticado")
+    await revoke_access_token(request.app.state.db, creds.credentials)
     return {"ok": True, "message": "Sesión cerrada"}
 
 
 async def _optional_jwt_user(request: Request) -> Optional[dict]:
-    """Sesión A (JWT) opcional: None si no hay token o es inválido.
-
-    Reutiliza `bearer_scheme` / `decode_token` de auth.py SIN modificarlos:
-    no reemplaza `get_current_user`, solo añade resolución tolerante para el
-    contexto dual (JWT o comunidad, o ambos).
-    """
     creds = await bearer_scheme(request)
-    token = creds.credentials if creds and creds.scheme.lower() == "bearer" else None
-    if not token:
+    if creds is None:
         return None
-    try:
-        payload = decode_token(token)
-    except HTTPException:
-        return None
-    if payload.get("type") != "access":
-        return None
-    db = request.app.state.db
-    return await db.users.find_one({"id": payload["sub"]}, {"password_hash": 0, "_id": 0})
+    # An explicit Bearer never falls back to the community cookie on failure.
+    return await get_current_user(request, creds)
 
 
 @router.get("/system-context")

@@ -53,12 +53,12 @@ async def resolve_user_id(db, token: Optional[str]) -> Optional[str]:
     uid = await _session_user_id(db, token)
     if uid or not isinstance(token, str) or not token:
         return uid
-    from auth import decode_token
+    from auth import active_access_claims
     try:
-        payload = decode_token(token)
-    except Exception:
-        return None
-    if payload.get("type") != "access":
+        payload = await active_access_claims(db, token)
+    except HTTPException as exc:
+        if exc.status_code != 401:
+            raise
         return None
     return payload.get("sub")
 

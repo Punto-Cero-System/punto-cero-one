@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { normalizeCoreLegalContext, normalizeCoreLegalUser } from '../system/coreLegalContext';
 import { getAccessContext } from '../system/accessContext';
+import { clearSession } from '../system/sessionManager';
 
 const AUTH_API = process.env.REACT_APP_AUTH_BACKEND_URL || process.env.REACT_APP_BACKEND_URL;
 const API = process.env.REACT_APP_BACKEND_URL;
@@ -32,15 +33,19 @@ export const AuthProvider = ({ children }) => {
       // Core Legal: el rol llega como `admin_general` / `firm_owner` / `lawyer`.
       // Se normaliza al vocabulario de One sin perder el original en `core_role`.
       const normalized = normalizeCoreLegalUser(data);
+      if (localStorage.getItem(TOKEN_KEY) !== t) return null;
       localStorage.setItem(USER_KEY, JSON.stringify(normalized));
       setUser(normalized);
       return normalized;
     } catch {
+      if (localStorage.getItem(TOKEN_KEY) !== t) return null;
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(USER_KEY);
       setToken(null);
       setUser(false);
       setSystemContext(null);
+      setAccessContext(null);
+      clearSession();
       return null;
     }
   }, []);
@@ -55,6 +60,7 @@ export const AuthProvider = ({ children }) => {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data?.detail?.message || data?.detail || 'No se pudo resolver el contexto del sistema');
+    if (localStorage.getItem(TOKEN_KEY) !== t) return null;
     setSystemContext(normalizeCoreLegalContext(data));
     // El adaptador conserva `path` / `workspace_id` como autoridad del destino.
     return normalizeCoreLegalContext(data);
@@ -135,6 +141,7 @@ export const AuthProvider = ({ children }) => {
       access = null;
     }
 
+    if (localStorage.getItem(TOKEN_KEY) !== nextToken) throw new Error("La sesión cambió");
     setSystemContext(context);
     setAccessContext(access);
     setToken(nextToken);
@@ -142,13 +149,29 @@ export const AuthProvider = ({ children }) => {
     return { ...verifiedUser, systemContext: context, accessContext: access };
   };
 
-  const logout = () => {
+  const clearAuth = useCallback((expectedToken) => {
+    if (localStorage.getItem(TOKEN_KEY) !== expectedToken) return;
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     setToken(null);
     setUser(false);
     setSystemContext(null);
     setAccessContext(null);
+    clearSession();
+  }, []);
+
+  const logout = async () => {
+    const currentToken = localStorage.getItem(TOKEN_KEY);
+    if (currentToken) {
+      const response = await fetch(`${AUTH_API}/api/auth/logout`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${currentToken}` },
+      });
+      if (!response.ok && response.status !== 401) {
+        throw new Error('No se pudo confirmar el cierre de sesión');
+      }
+    }
+    clearAuth(currentToken);
   };
 
   const authFetch = useCallback(
@@ -158,11 +181,11 @@ export const AuthProvider = ({ children }) => {
       if (opts.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
       const res = await fetch(`${API}${path}`, { ...opts, headers });
       if (res.status === 401) {
-        logout();
+        clearAuth(token);
       }
       return res;
     },
-    [token],
+    [token, clearAuth],
   );
 
   return (

@@ -24,7 +24,7 @@ from services.community_deps import bearer_token, resolve_user, resolve_user_fro
 from pymongo.errors import DuplicateKeyError
 from pydantic import BaseModel, ConfigDict, Field, EmailStr
 
-from auth import hash_password, verify_password
+from auth import hash_password, revoke_access_token, verify_password
 from services.identity_audit import record_event, sanitize
 from services.community_auth import (
     registry,
@@ -602,9 +602,15 @@ async def logout(
     session_token: Optional[str] = Cookie(default=None),
     authorization: Optional[str] = Header(default=None),
 ):
-    token = _extract_token(session_token, authorization)
-    if token:
-        db = request.app.state.db
+    db = request.app.state.db
+    bearer = bearer_token(authorization)
+    if bearer:
+        try:
+            await revoke_access_token(db, bearer)
+        except HTTPException as exc:
+            if exc.status_code != 401:
+                raise
+    for token in {session_token, bearer} - {None}:
         await db.user_sessions.delete_one({"session_token": token})
     _clear_session_cookie(response)
     return {"ok": True, "message": "Sesión cerrada"}

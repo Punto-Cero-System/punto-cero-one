@@ -264,8 +264,10 @@ async def resolve_identity(
     # vive en system_identity. Renombrado para que los dos conceptos nunca
     # vuelvan a confundirse.
     session_sources: List[str] = []
-    session_sources.append("jwt")
-    session_sources.append("community")
+    if jwt_id:
+        session_sources.append("jwt")
+    if community_id:
+        session_sources.append("community")
 
     base = jwt_user or community_user or {}
     verticals, verticals_source = extract_verticals(base)
@@ -277,6 +279,7 @@ async def resolve_identity(
             # La clave publica sigue siendo "sources" para no romper el
             # contrato HTTP; el concepto ya esta separado en el nombre local.
             "sources": session_sources,
+            "unified": len(session_sources) == 2,
         },
         "identity": {
             "account_type": account_type,

@@ -16,8 +16,8 @@ if not BASE_URL:
                     BASE_URL = line.split("=", 1)[1].strip().strip('"').rstrip("/")
                     break
 
-ADMIN_EMAIL = "admin@puntocerosystem.com"
-ADMIN_PASSWORD = "PuntoCero2026Admin"
+ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "")
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
 
 # Direct Mongo access for cleanup
 MONGO_URL = os.environ.get("MONGO_URL", "mongodb://localhost:27017")
@@ -45,6 +45,8 @@ def api_client():
 
 @pytest.fixture(scope="session")
 def admin_token(api_client, mongo_db):
+    if not ADMIN_EMAIL or not ADMIN_PASSWORD:
+        pytest.skip("Configura credenciales efímeras del administrador para esta instancia de prueba.")
     # Ensure no lockout for the admin identifier before logging in
     mongo_db.login_attempts.delete_many({"identifier": {"$regex": ADMIN_EMAIL}})
     r = api_client.post(
@@ -75,3 +77,27 @@ def _final_cleanup(mongo_db):
 @pytest.fixture(scope="session")
 def admin_headers(admin_token):
     return {"Authorization": f"Bearer {admin_token}", "Content-Type": "application/json"}
+
+
+# These scripts execute their checks at module load and use the process exit code.
+STANDALONE_AUDITS = (
+    "test_activities_reader.py",
+    "test_d1_status_access.py",
+    "test_group_follow_graph.py",
+    "test_group_lifecycle_hardening.py",
+    "test_omega_a3_feed_interactions.py",
+    "test_omega_a41_content_sources_visibility.py",
+    "test_omega_b3_search_visibility.py",
+    "test_omega_b40_feed_engine_audit.py",
+    "test_omega_b42_feed_engine_visibility.py",
+    "test_omega_c2_activity_consumers.py",
+    "test_omega_c2_feed_visibility.py",
+    "test_omega_f0_9_1_fanout.py",
+    "test_omega_f0_9_3_activities.py",
+    "test_omega_f0_9_4_activities_infra.py",
+    "test_omega_fase_A_activities.py",
+)
+
+
+def pytest_ignore_collect(collection_path):
+    return collection_path.name in STANDALONE_AUDITS

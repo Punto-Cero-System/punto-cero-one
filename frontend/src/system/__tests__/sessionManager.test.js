@@ -52,7 +52,7 @@ beforeEach(async () => {
   jest.clearAllMocks();
   fetchSpaces.mockResolvedValue({ spaces: REGISTRY });
   fetchEntitlements.mockResolvedValue({ entitlements: ['workspace.open.legal'] });
-  createIntent.mockResolvedValue({ intent: { intent_code: 'tok_1' } });
+  createIntent.mockResolvedValue({ intent: { intent_code: 'tok_1', handoff_available: true } });
   await hydrateSession({
     user: { id: 'u1', email: 'u1@pc.com' },
     token: 'jwt',

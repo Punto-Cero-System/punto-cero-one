@@ -1,18 +1,16 @@
-"""Access Bridge routes — read-only + intent preparation (FASES 1-6).
+"""Workspace catalog and permission-checked preflight bound to a One session.
 
-- GET  /api/access/spaces       -> workspace_registry (public)
-- GET  /api/access/entitlements -> entitlements derived from identity_core (auth required)
-- POST /api/access/intent       -> access_bridge intent code (auth required)
-
-No autentica, no emite JWT, no toca Core Legal.
+Local intents cannot authorize a Legal session. The public response reports
+whether an external handoff is available separately from local validation.
 """
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from auth import get_current_user
+from auth import bearer_scheme, get_current_user
 from services import access_bridge as bridge
+from services import intent_store
 from services import entitlement_service as entitlements
 from services import workspace_registry as registry
 from services.community_deps import current_user_or_none
@@ -153,33 +151,60 @@ async def list_entitlements(
     }
 
 
+async def _authorize_preflight(request, jwt_user, space_key):
+    identity, rights, subject, _ = await _access_context(request, jwt_user)
+    status = await _resolved_status(request, jwt_user)
+    if space_key != "legal":
+        raise HTTPException(status_code=403, detail="vertical_unavailable")
+    if (identity.get("identity") or {}).get("verticals_source") != "verticals":
+        raise HTTPException(status_code=403, detail="vertical_not_verified")
+    try:
+        bridge.validate_access_intent(subject, space_key, rights, status)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail="denied") from exc
+    return subject
+
+
 @router.post("/intent")
 async def create_intent(
     payload: IntentRequest,
     request: Request,
-    jwt_user: dict | None = Depends(get_current_user),
+    jwt_user: dict = Depends(get_current_user),
+    credentials=Depends(bearer_scheme),
 ):
-    identity, rights, subject_id, identity_contract = await _access_context(request, jwt_user)
-    # D1: el mismo `status` viaja al sujeto canonico del intent. Sin esto,
-    # `build_subject` normalizaba a "activo" y `can()` solo frenaba por el paso 5
-    # (entitlements vacio). Con el status real, frena en el paso 1, que es donde
-    # la politica lo coloca con prioridad absoluta.
-    #
-    # `await` es obligatorio: `_resolved_status` es una corrutina. Sin el, el
-    # objeto corrutina llegaba a `build_subject`, se normalizaba a un string
-    # ("<coroutine object ...>"), `can()` lo rechazaba por estado desconocido
-    # (fail-closed) y TODO intent devolvia 403, tambien para usuarios activos.
-    status = await _resolved_status(request, jwt_user)
-    try:
-        intent = bridge.create_access_intent(
-            subject_id=subject_id,
-            space_key=payload.space_key.strip().lower(),
-            entitlements=rights,
-            entry_host=payload.context.get("entry_host"),
-            status=status,
-        )
-    except PermissionError as exc:
-        raise HTTPException(status_code=403, detail="denied") from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return {"intent": intent}
+    space = payload.space_key.strip().lower()
+    subject = await _authorize_preflight(request, jwt_user, space)
+    code = await intent_store.issue(
+        request.app.state.db, token=credentials.credentials, subject=subject, space=space,
+    )
+    return {"intent": {
+        "intent_code": code,
+        "space_key": space,
+        "core_id": registry.CORE_OPERATIVO_UNICO,
+        "route": registry.get_space(space)["route"],
+        "expires_in": intent_store.TTL_SECONDS,
+        "handoff_available": False,
+    }}
+
+
+class ConsumeIntentRequest(BaseModel):
+    intent_code: str = Field(min_length=32, max_length=128)
+    space_key: str = Field(min_length=1, max_length=64)
+
+
+@router.post("/intent/consume")
+async def consume_intent(
+    payload: ConsumeIntentRequest,
+    request: Request,
+    jwt_user: dict = Depends(get_current_user),
+    credentials=Depends(bearer_scheme),
+):
+    space = payload.space_key.strip().lower()
+    subject = await _authorize_preflight(request, jwt_user, space)
+    consumed = await intent_store.consume(
+        request.app.state.db, code=payload.intent_code, token=credentials.credentials,
+        subject=subject, space=space,
+    )
+    if not consumed:
+        raise HTTPException(status_code=401, detail="intent_invalid")
+    return {"status": "consumed", "handoff_available": False}

@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import Lenis from '@studio-freight/lenis';
 import './App.css';
 import HomePage from './pages/HomePage';
+import SystemAssistantHost from './components/SystemAssistantHost';
 import MiEspacioPage from './pages/MiEspacioPage';
 import InvestorRequestPage from './pages/InvestorRequestPage';
 import InvestorRoomPreview from './pages/InvestorRoomPreview';
@@ -62,7 +63,7 @@ const WelcomeModal = React.lazy(() => import('./components/community/WelcomeModa
 // CommunityAuthProvider refleja en la capa social al usuario del Login
 // Universal (AuthProvider sigue siendo la única autoridad de sesión).
 
-function App() {
+function App({ assistantIntegration } = {}) {
   useEffect(() => {
     // Initialize Lenis smooth scrolling
     const lenis = new Lenis({
@@ -98,6 +99,7 @@ function App() {
             <RealtimeProvider>
               <WorkspaceProvider>
                 <AppRouter />
+                <SystemAssistantHost integration={assistantIntegration} />
                 <MobileBottomNav />
                 <React.Suspense fallback={null}>
                   <WelcomeModal />
