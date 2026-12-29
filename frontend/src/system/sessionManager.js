@@ -140,6 +140,13 @@ export function isLaunchable(space) {
 export function buildLaunchUrl(entryUrl, intentCode) {
   const base = String(entryUrl || '').replace(/[?&]$/, '');
   if (!base || !intentCode) return null;
+  try {
+    const url = new URL(base);
+    if (url.protocol !== 'https:' || url.username || url.password || url.hash ||
+        url.searchParams.has('intent')) return null;
+  } catch {
+    return null;
+  }
   return `${base}${base.includes('?') ? '&' : '?'}intent=${encodeURIComponent(intentCode)}`;
 }
 

@@ -541,14 +541,16 @@ async def list_posts(
     if not is_admin:
         query["body"] = {"$not": _TEST_POST_BODY_RE}
         # siempre aplicamos la exclusión de test-e2e para non-admins (aunque venga author_id explícito)
-            test_author_ids = [
-                u["id"] async for u in db.users.find(
-                    {"email": {"$regex": r"\.test-e2e\.com$"}},
-                    {"_id": 0, "id": 1},
-                )
-            ]
-            if test_author_ids:
-                query["author_id"] = {"$nin": test_author_ids}
+        test_author_ids = [
+            u["id"] async for u in db.users.find(
+                {"email": {"$regex": r"\.test-e2e\.com$"}},
+                {"_id": 0, "id": 1},
+            )
+        ]
+        if test_author_ids:
+            query["author_id"] = {"$nin": test_author_ids}
+            if author_id:
+                query["author_id"]["$eq"] = author_id
     cursor_docs = db.posts.find(query, {"_id": 0}).sort("created_at", -1).limit(limit + 1)
     raw_docs = [d async for d in cursor_docs]
     has_more = len(raw_docs) > limit

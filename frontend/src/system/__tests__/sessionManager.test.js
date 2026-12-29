@@ -162,6 +162,11 @@ describe('selectLaunchableSpace — decisiones SOLO del Workspace Registry', () 
 });
 
 describe('buildLaunchUrl', () => {
+  it.each(['http://example.org/one', 'javascript:alert(1)', '//example.org/one',
+    'https://example.org/one#fragment', 'https://example.org/one?intent=other'])
+  ('rechaza destinos de lanzamiento incompatibles: %s', (url) => {
+    expect(buildLaunchUrl(url, 'abc')).toBeNull();
+  });
   it('añade ?intent= a la entry_url del registry', () => {
     expect(buildLaunchUrl('https://legal.puntocerosystem.com/one', 'abc')).toBe(
       'https://legal.puntocerosystem.com/one?intent=abc',

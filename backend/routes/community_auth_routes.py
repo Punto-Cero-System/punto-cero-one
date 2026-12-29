@@ -21,6 +21,7 @@ from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Request, Response, Cookie, Header
 from services.community_deps import bearer_token, resolve_user, resolve_user_from
+from pymongo.errors import DuplicateKeyError
 from pydantic import BaseModel, ConfigDict, Field, EmailStr
 
 from auth import hash_password, verify_password
@@ -735,65 +736,52 @@ async def register_email(
     now = _now_iso()
 
     if existing:
-        # If the account already has a password, deny to force a login attempt.
-        if existing.get("password_hash"):
-            raise HTTPException(status_code=409, detail="Ya existe una cuenta con este email. Inicia sesión.")
-        # Otherwise, link password to a social-only account.
-        providers = _touch_provider_link(
-            existing, "password", _password_credential_id(existing)
-        )
-        await db.users.update_one(
-            {"id": existing["id"]},
-            {"$set": {
-                "password_hash": hash_password(payload.password),
-                "auth_providers": providers,
-                "last_login_at": now,
-                "name": existing.get("name") or (payload.name or email.split("@")[0]),
-            }},
-        )
-        user = await db.users.find_one({"id": existing["id"]}, {"_id": 0, "password_hash": 0})
-    else:
-        user_id = f"user_{uuid.uuid4().hex[:12]}"
-        user_doc = {
-            "id": user_id,
-            "email": email,
-            "name": (payload.name or "").strip() or email.split("@")[0],
-            "role": "member",
-            "picture": None,
-            "country": None,
-            "language": None,
-            "headline": None,
-            "password_hash": hash_password(payload.password),
-            "email_verified": False,
-            "auth_providers": [{
-                "provider": "password",
-                # H-2: el email NUNCA ocupa provider_user_id. `password` no es
-                # un proveedor federado y no emite `sub`; se genera un id opaco.
-                "provider_user_id": _new_password_credential_id(),
-                "linked_at": now,
-            }],
-            "created_at": now,
-            "last_login_at": now,
-        }
-        user_doc["invite_code"] = _make_invite_code(user_doc)
+        raise HTTPException(status_code=409, detail="Ya existe una cuenta con este email. Inicia sesión.")
+
+    user_id = f"user_{uuid.uuid4().hex[:12]}"
+    user_doc = {
+        "id": user_id,
+        "email": email,
+        "name": (payload.name or "").strip() or email.split("@")[0],
+        "role": "member",
+        "picture": None,
+        "country": None,
+        "language": None,
+        "headline": None,
+        "password_hash": hash_password(payload.password),
+        "email_verified": False,
+        "auth_providers": [{
+            "provider": "password",
+            # H-2: el email NUNCA ocupa provider_user_id. `password` no es
+            # un proveedor federado y no emite `sub`; se genera un id opaco.
+            "provider_user_id": _new_password_credential_id(),
+            "linked_at": now,
+        }],
+        "created_at": now,
+        "last_login_at": now,
+    }
+    user_doc["invite_code"] = _make_invite_code(user_doc)
+    try:
         await db.users.insert_one(user_doc)
-        # Growth — credit the referrer if a valid invite code came in.
-        if payload.invite_code:
-            try:
-                await _credit_invite(db, payload.invite_code.strip(), user_doc)
-            except Exception as e:  # pragma: no cover
-                logger.info("invite credit skipped: %s", e)
-        # Fire-and-forget welcome + verification email
+    except DuplicateKeyError as exc:
+        raise HTTPException(status_code=409, detail="Ya existe una cuenta con este email. Inicia sesión.") from exc
+    # Growth — credit the referrer if a valid invite code came in.
+    if payload.invite_code:
         try:
-            from services.email import send_welcome
-            await send_welcome(email, user_doc["name"])
-        except Exception:
-            pass
-        try:
-            await _issue_verification_email(db, request, user_doc)
-        except Exception as e:
-            logger.warning("register_email: verification email failed: %s", e)
-        user = {k: v for k, v in user_doc.items() if k != "password_hash"}
+            await _credit_invite(db, payload.invite_code.strip(), user_doc)
+        except Exception as e:  # pragma: no cover
+            logger.info("invite credit skipped: %s", e)
+    # Fire-and-forget welcome + verification email
+    try:
+        from services.email import send_welcome
+        await send_welcome(email, user_doc["name"])
+    except Exception:
+        pass
+    try:
+        await _issue_verification_email(db, request, user_doc)
+    except Exception as e:
+        logger.warning("register_email: verification email failed: %s", e)
+    user = {k: v for k, v in user_doc.items() if k != "password_hash"}
 
     await _issue_session_cookie(db, response, user, "password")
     return _user_to_public(user)

@@ -19,7 +19,7 @@ import {
 
 // Variable propia del puente. NO reutiliza REACT_APP_BACKEND_URL (comunidad One).
 const BRIDGE_BASE = (
-  process.env.REACT_APP_WORKSPACE_API || 'http://127.0.0.1:8001/api'
+  process.env.REACT_APP_WORKSPACE_API || ''
 ).replace(/\/+$/, '');
 
 const TOKEN_KEY = 'pcl_token'; // misma clave que AuthContext y que el Core Legal
@@ -62,6 +62,7 @@ const describeStatus = (status) => {
  * y devuelve el JSON ya normalizado. Lanza `BridgeError` con el status original.
  */
 const bridgeFetch = async (path, { method = 'GET', body } = {}) => {
+  if (!BRIDGE_BASE) throw new BridgeError('Workspace no configurado', 503, path);
   const token = getBridgeToken();
   const headers = { Accept: 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;

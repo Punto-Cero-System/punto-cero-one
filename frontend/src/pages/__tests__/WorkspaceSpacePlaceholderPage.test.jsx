@@ -24,13 +24,23 @@ jest.mock('../../services/workspaceBridge', () => ({
   }),
 }));
 
+let mockEntitlements;
 jest.mock('../../contexts/AuthContext', () => ({
-  useAuth: () => ({ user: { name: 'Darwin Gómez', role: 'lawyer' }, systemContext: { workspace_id: 'workspace/legal' } }),
+  useAuth: () => ({ user: { name: 'Darwin Gómez', role: 'lawyer' }, systemContext: { workspace_id: 'workspace/legal' }, accessContext: { entitlements: mockEntitlements } }),
 }));
 
 import WorkspaceSpacePlaceholderPage from '../WorkspaceSpacePlaceholderPage';
 
 describe('WorkspaceSpacePlaceholderPage (/workspace/:space)', () => {
+  beforeEach(() => { mockEntitlements = ['workspace.open.legal']; });
+
+  it('requires an entitlement before loading the dashboard', () => {
+    mockEntitlements = [];
+    render(<WorkspaceSpacePlaceholderPage spaceKey="legal" />);
+    expect(screen.queryByTestId('workspace-dashboard')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('El acceso a este espacio no está confirmado');
+  });
+
   it('renders the operational dashboard fed by the Core Legal bridge', async () => {
     render(<WorkspaceSpacePlaceholderPage spaceKey="legal" />);
 

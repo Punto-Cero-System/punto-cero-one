@@ -140,16 +140,8 @@ export const resolveEntryPath = (systemContext, options = {}) => {
   if (isInvestor) return SYSTEM_ROUTES.investor;
   if (isAdmin) return SYSTEM_ROUTES.admin;
   if (!systemContext) return SYSTEM_ROUTES.community;
-
-  const legalUrl = process.env.REACT_APP_LEGAL_WORKSPACE_URL;
-  if (legalUrl) {
-    const token = typeof window !== 'undefined' && localStorage.getItem('pcl_token');
-    if (token) {
-      const origin = typeof window !== 'undefined' ? encodeURIComponent(window.location.origin) : '';
-      return `${legalUrl}/workspace#pcl_auth=${token}&pcl_origin=${origin}`;
-    }
-    return `${legalUrl}/workspace`;
-  }
+  if (Object.values(SYSTEM_ROUTES).includes(systemContext.path) ||
+      [...Object.values(WORKSPACE_ROUTES), "/workspace", "/firm-os", "/agent", "/medical"].includes(systemContext.path)) return systemContext.path;
 
   return resolveWorkspacePath(systemContext);
 };

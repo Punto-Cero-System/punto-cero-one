@@ -7,10 +7,14 @@ import {
   adaptKpis, adaptClients, adaptCases, adaptAppointments,
   adaptDocuments, adaptInvoices, adaptMessages, adaptDarwin,
 } from '../coreLegalAdapter';
-import {
+const previousWorkspaceApi = process.env.REACT_APP_WORKSPACE_API;
+process.env.REACT_APP_WORKSPACE_API = 'http://127.0.0.1:8001/api';
+const {
   getBridgeToken, getClients, getCases, getAppointments,
   getWorkspaceDashboard, getWorkspaceSnapshot, BRIDGE_BASE, BridgeError,
-} from '../workspaceBridge';
+} = require('../workspaceBridge');
+if (previousWorkspaceApi === undefined) delete process.env.REACT_APP_WORKSPACE_API;
+else process.env.REACT_APP_WORKSPACE_API = previousWorkspaceApi;
 
 describe('adaptador de datos — Core Legal → One', () => {
   it('convierte snake_case y `_id` de forma estable', () => {

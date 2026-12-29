@@ -324,6 +324,14 @@ const OPERATIONAL_SPACES = new Set(['legal']);
 
 const WorkspaceSpacePlaceholderPage = ({ spaceKey }) => {
   const space = getSpace(spaceKey);
+  const { user, accessContext } = useAuth();
+  if (OPERATIONAL_SPACES.has(spaceKey)) {
+    if (user === null) return <p role="status">Comprobando sesión…</p>;
+    if (!user) return <Link to="/join">Iniciar sesión</Link>;
+    if (!accessContext?.entitlements?.includes(`workspace.open.${spaceKey}`)) {
+      return <p role="status">El acceso a este espacio no está confirmado. <Link to="/">Volver a One</Link></p>;
+    }
+  }
   return OPERATIONAL_SPACES.has(spaceKey)
     ? <WorkspaceDashboardView spaceKey={spaceKey} space={space} />
     : <SpacePlaceholderView spaceKey={spaceKey} />;

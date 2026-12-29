@@ -88,7 +88,10 @@ const JoinPage = () => {
   // la otra puerta de entrada tiene que adivinar dos clics.
   const [searchParams] = useSearchParams();
   useEffect(() => {
-    if (searchParams.get('modo') === 'forgot') {
+    if (searchParams.get('modo') === 'registro') {
+      setTab('email');
+      setMode('register');
+    } else if (searchParams.get('modo') === 'forgot') {
       setTab('email');
       setMode('forgot');
     }
@@ -207,7 +210,7 @@ const JoinPage = () => {
         // vertical; la navegacion se decide por entitlements, nunca por `role`.
         const entry = resolvePostLoginEntry(context, rights, currentUser, {
           entitlementsResolved,
-          fallbackPath: resolveEntryPath(context),
+          fallbackPath: '/',
         });
         if (entry) {
           if (entry.startsWith('http')) { window.location.href = entry; return; }

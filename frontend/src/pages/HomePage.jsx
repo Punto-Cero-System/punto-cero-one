@@ -1,4 +1,5 @@
 import React from 'react';
+import UniversalEntry from '../components/UniversalEntry';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import CustomCursor from '../components/CustomCursor';
@@ -55,6 +56,7 @@ const HomePage = () => {
           {/* 3 · Discovery of the ecosystem modules */}
           <DiscoverySection />
 
+        <UniversalEntry />
       </main>
       <Footer />
     </>
