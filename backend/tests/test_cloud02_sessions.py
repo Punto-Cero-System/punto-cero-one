@@ -121,3 +121,23 @@ def test_assistant_fails_closed_and_browser_origin_is_checked(api_client, base_u
     }, timeout=10)
     assert response.status_code == 403
     assert api_client.get(f"{base_url}/api/auth/me", headers=headers, timeout=10).status_code == 200
+
+
+def test_runtime_verifier_observes_persistent_logout(api_client, base_url, legal_accounts):
+    import os
+    from auth import access_token_fingerprint
+
+    credential = os.environ["ONE_RUNTIME_SESSION_VERIFIER_SECRET"]
+    assert len(credential) >= 32
+    headers = authenticate(api_client, base_url, legal_accounts[0])
+    endpoint = f"{base_url}/api/auth/internal/session/verify"
+    assert api_client.post(endpoint, headers=headers, timeout=10).status_code == 401
+    service_headers = {**headers, "X-Runtime-Verifier-Credential": credential}
+    response = api_client.post(endpoint, headers=service_headers, timeout=10)
+    assert response.status_code == 200
+    facts = response.json()
+    assert facts["source"] == "one"
+    assert facts["native_principal_reference"] == legal_accounts[0][0]["id"]
+    assert facts["session_reference"] == access_token_fingerprint(headers["Authorization"][7:])
+    assert api_client.post(f"{base_url}/api/auth/logout", headers=headers, timeout=10).status_code == 200
+    assert api_client.post(endpoint, headers=service_headers, timeout=10).status_code == 401
