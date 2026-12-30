@@ -1,5 +1,6 @@
 """Authentication routes. Prefix: /api/auth"""
 import os
+import hmac
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -11,6 +12,8 @@ from auth import (
     get_current_user,
     bearer_scheme,
     revoke_access_token,
+    active_access_claims,
+    access_token_fingerprint,
 )
 from models import LoginInput, LoginResponse, UserPublic
 from services.community_deps import current_user_or_none
@@ -149,3 +152,30 @@ async def system_context(request: Request):
                 "community_user_id": exc.community_user_id,
             },
         )
+
+
+@router.post("/internal/session/verify")
+async def verify_runtime_session(request: Request, creds=Depends(bearer_scheme)):
+    """Verify a native One access session; never grant universal authorization."""
+    service_secret = os.environ.get("ONE_RUNTIME_SESSION_VERIFIER_SECRET", "")
+    supplied = request.headers.getlist("x-runtime-verifier-credential")
+    if not service_secret or len(service_secret.encode("utf-8")) < 32:
+        raise HTTPException(status_code=503, detail="session_verifier_unavailable")
+    if len(supplied) != 1 or not hmac.compare_digest(
+        supplied[0].encode("utf-8"), service_secret.encode("utf-8")
+    ):
+        raise HTTPException(status_code=401, detail="service_not_authenticated")
+    if len(request.headers.getlist("authorization")) != 1 or creds is None:
+        raise HTTPException(status_code=401, detail="session_not_authenticated")
+    db = request.app.state.db
+    claims = await active_access_claims(db, creds.credentials)
+    user = await db.users.find_one({"id": claims["sub"]}, {"id": 1, "_id": 0})
+    if not user or user.get("id") != claims["sub"]:
+        raise HTTPException(status_code=401, detail="session_not_authenticated")
+    return {
+        "source": "one",
+        "session_reference": access_token_fingerprint(creds.credentials),
+        "native_principal_reference": user["id"],
+        "issued_at": datetime.fromtimestamp(claims["iat"], timezone.utc).isoformat(),
+        "expires_at": datetime.fromtimestamp(claims["exp"], timezone.utc).isoformat(),
+    }
