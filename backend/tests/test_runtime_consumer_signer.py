@@ -26,6 +26,9 @@ def test_signer_binds_exact_bytes_and_native_session(monkeypatch):
     async def run():
         kwargs = dict(token=token, binding=binding, action="ci.read", capability="ci.cap", payload={"text":"á"})
         a = await client.prepare_execution(db, **kwargs)
+        retry = await client.prepare_execution(db, request_id=a.request_id, **kwargs)
+        assert retry.request_id == a.request_id
+        assert retry.headers["X-Consumer-Nonce"] != a.headers["X-Consumer-Nonce"]
         b = await client.prepare_execution(db, **kwargs)
         assert a.request_id != b.request_id
         assert a.headers["X-Consumer-Nonce"] != b.headers["X-Consumer-Nonce"]

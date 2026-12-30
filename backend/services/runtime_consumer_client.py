@@ -96,7 +96,7 @@ class RuntimeConsumerClient:
                    key=key, tls_context=context)
 
     async def prepare_execution(self, db, *, token: str, binding: CanonicalSessionBinding,
-                                action: str, capability: str, payload: dict) -> PreparedExecution:
+                                action: str, capability: str, payload: dict, request_id: str | None = None) -> PreparedExecution:
         """Internal callers must resolve canonical identity and select the operation server-side.
 
         Native session verification is repeated here. The Runtime/Core authorities
@@ -114,7 +114,11 @@ class RuntimeConsumerClient:
         user = await db.users.find_one({"id": claims["sub"]}, {"id": 1, "_id": 0})
         if not user or user.get("id") != claims["sub"]:
             raise ValueError("Native principal is unavailable")
-        request_id = uuid4().hex
+        # An internal caller may carry its durable operation identity across retries.
+        if request_id is None:
+            request_id = uuid4().hex
+        elif not isinstance(request_id, str) or not re.fullmatch(r"[0-9a-f]{32}", request_id):
+            raise ValueError("Invalid operation identity")
         now = datetime.now(timezone.utc)
         operation = {
             "solicitud": {"cuerpo": payload, "referencia": request_id},
@@ -151,7 +155,7 @@ class RuntimeConsumerClient:
         """Exactly one HTTPS attempt; never follow redirects or re-sign on failure."""
         try:
             async with httpx.AsyncClient(verify=self._tls_context, follow_redirects=False,
-                                         trust_env=False, timeout=10.0) as client:
+                                         trust_env=False, timeout=httpx.Timeout(10.0, read=60.0)) as client:
                 async with client.stream("POST", self._origin + _PATH,
                                          headers=prepared.headers, content=prepared.body) as response:
                     status = response.status_code
