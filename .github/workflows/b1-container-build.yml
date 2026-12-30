@@ -22,3 +22,18 @@ jobs:
           test "$(docker image inspect b1-service:ci --format '{{.Config.User}}')" = 'one'
           docker run --rm --network none --entrypoint sh b1-service:ci -ec "test \$(id -u) != 0; python -c 'import uvicorn; import services.recovery_revocations'"
           docker image inspect b1-service:ci --format '{{.Id}}'
+      - name: Export verified image
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p b1-image
+          docker save b1-service:ci | gzip -n > b1-image/one.tar.gz
+          cd b1-image
+          sha256sum one.tar.gz > SHA256SUMS
+          docker image inspect b1-service:ci --format '{{.Id}}' > IMAGE_ID
+      - uses: actions/upload-artifact@v4
+        with:
+          name: b1-one-image
+          path: b1-image/
+          retention-days: 7
+          if-no-files-found: error
