@@ -1,0 +1,24 @@
+name: B1 one container build
+on:
+  push:
+    branches: [development/b1-closure-03-one]
+    paths: ['.github/workflows/b1-container-build.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 273d4986da22000c2a1b8994c06dab4b28e5521f
+          persist-credentials: false
+      - name: Build pinned source
+        run: docker build -f backend/Dockerfile -t b1-service:ci backend
+      - name: Verify non-root image and runtime artifacts
+        run: |
+          test "$(docker image inspect b1-service:ci --format '{{.Config.User}}')" = 'one'
+          docker run --rm --network none --entrypoint sh b1-service:ci -ec "test \$(id -u) != 0; python -c 'import uvicorn; import services.recovery_revocations'"
+          docker image inspect b1-service:ci --format '{{.Id}}'
