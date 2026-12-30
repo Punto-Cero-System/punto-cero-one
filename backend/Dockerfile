@@ -8,4 +8,4 @@ COPY --chown=one:one routes ./routes
 COPY --chown=one:one services ./services
 COPY --chown=one:one data ./data
 USER one
-CMD ["python","-m","uvicorn","server:app","--host","0.0.0.0","--port","8443","--ssl-certfile","/run/one-tls/server.crt","--ssl-keyfile","/run/one-tls/server.key","--no-proxy-headers"]
+CMD ["python","-m","uvicorn","server:app","--host","0.0.0.0","--port","8443","--ssl-certfile","/run/one-tls/server.crt","--ssl-keyfile","/run/one-tls/server.key","--no-proxy-headers","--timeout-keep-alive","1","--timeout-graceful-shutdown","35"]
