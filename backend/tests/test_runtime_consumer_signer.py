@@ -14,7 +14,7 @@ from services.runtime_consumer_client import RuntimeConsumerClient, CanonicalSes
 
 
 def test_signer_binds_exact_bytes_and_native_session(monkeypatch):
-    monkeypatch.setenv("JWT_SECRET", "ci-local-ephemeral-only-secret")
+    monkeypatch.setenv("JWT_SECRET", "ci-local-ephemeral-only-secret-for-tests")
     token = create_access_token("native-user", "ci@example.org", "member")
     binding = CanonicalSessionBinding("native-user", "canonical-user", access_token_fingerprint(token))
     key = Ed25519PrivateKey.generate()

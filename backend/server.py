@@ -319,7 +319,8 @@ async def ensure_indexes():
         logger.warning(f"growth index warning: {e}")
     # Kick off the growth scheduler
     try:
-        growth_scheduler.start(app)
+        if os.environ.get("GROWTH_SCHEDULER_ENABLED", "true").lower() != "false":
+            growth_scheduler.start(app)
     except Exception as e:
         logger.warning(f"growth scheduler start warning: {e}")
     # Discovery — seed curated public entities into the companies collection.
