@@ -2,7 +2,7 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY requirements_local.txt .
-RUN pip install --no-cache-dir -r requirements_local.txt && useradd --system --create-home one
+RUN python -m pip install --no-cache-dir 'pip==26.3.1' -r requirements_local.txt && python -m pip check && python -m pip uninstall -y pip && useradd --system --create-home one
 COPY --chown=one:one *.py ./
 COPY --chown=one:one routes ./routes
 COPY --chown=one:one services ./services
