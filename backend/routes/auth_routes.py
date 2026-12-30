@@ -154,10 +154,12 @@ async def system_context(request: Request):
         )
 
 
-@router.post("/internal/session/verify")
-async def verify_runtime_session(request: Request, creds=Depends(bearer_scheme)):
-    """Verify a native One access session; never grant universal authorization."""
-    service_secret = os.environ.get("ONE_RUNTIME_SESSION_VERIFIER_SECRET", "")
+def _require_verifier(request: Request):
+    from mounted_secret import secret
+    try:
+        service_secret = secret("ONE_RUNTIME_SESSION_VERIFIER_SECRET", 32)
+    except ValueError:
+        service_secret = ""
     supplied = request.headers.getlist("x-runtime-verifier-credential")
     if not service_secret or len(service_secret.encode("utf-8")) < 32:
         raise HTTPException(status_code=503, detail="session_verifier_unavailable")
@@ -165,6 +167,24 @@ async def verify_runtime_session(request: Request, creds=Depends(bearer_scheme))
         supplied[0].encode("utf-8"), service_secret.encode("utf-8")
     ):
         raise HTTPException(status_code=401, detail="service_not_authenticated")
+
+
+@router.get("/internal/session/ready")
+async def runtime_session_ready(request: Request):
+    _require_verifier(request)
+    from auth import _jwt_secret
+    try:
+        _jwt_secret()
+        await request.app.state.db.command("ping")
+    except Exception:
+        raise HTTPException(status_code=503, detail="session_verifier_unavailable") from None
+    return {"status": "ready"}
+
+
+@router.post("/internal/session/verify")
+async def verify_runtime_session(request: Request, creds=Depends(bearer_scheme)):
+    """Verify a native One access session; never grant universal authorization."""
+    _require_verifier(request)
     if len(request.headers.getlist("authorization")) != 1 or creds is None:
         raise HTTPException(status_code=401, detail="session_not_authenticated")
     db = request.app.state.db

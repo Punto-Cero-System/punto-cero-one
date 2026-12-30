@@ -48,3 +48,39 @@ def test_runtime_session_verifier(monkeypatch):
             await verify_runtime_session(request(secret), creds)
         assert exc.value.status_code == 503
     asyncio.run(run())
+
+
+def test_single_mounted_source(monkeypatch, tmp_path):
+    from mounted_secret import secret
+    name = "ONE_RUNTIME_SESSION_VERIFIER_SECRET"
+    monkeypatch.delenv(name, raising=False)
+    path = tmp_path / "verifier"
+    monkeypatch.setenv(name + "_FILE", str(path))
+    with pytest.raises(ValueError):
+        secret(name, 32)
+    path.write_text("x"*32 + "\n")
+    assert secret(name, 32) == "x"*32
+    for invalid in ["short", "x"*32 + "\nsecond", "x"*32+" "]:
+        path.write_text(invalid)
+        with pytest.raises(ValueError):
+            secret(name, 32)
+    monkeypatch.setenv(name, "x"*32)
+    with pytest.raises(ValueError):
+        secret(name, 32)
+
+
+def test_verifier_readiness_needs_service_and_database(monkeypatch):
+    from routes.auth_routes import runtime_session_ready
+    monkeypatch.setenv("ONE_RUNTIME_SESSION_VERIFIER_SECRET", "x"*32)
+    monkeypatch.setenv("JWT_SECRET", "y"*32)
+    db = SimpleNamespace(command=AsyncMock())
+    scope = {"type": "http", "app": SimpleNamespace(state=SimpleNamespace(db=db)),
+             "headers": [(b"x-runtime-verifier-credential", b"x"*32)]}
+    assert asyncio.run(runtime_session_ready(Request(scope))) == {"status": "ready"}
+    db.command.side_effect = TimeoutError()
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(runtime_session_ready(Request(scope)))
+    assert exc.value.status_code == 503
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(runtime_session_ready(Request({**scope, "headers": []})))
+    assert exc.value.status_code == 401

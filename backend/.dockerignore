@@ -1,0 +1,6 @@
+**
+!*.py
+!requirements_local.txt
+!routes/**/*.py
+!services/**/*.py
+!data/countries_sources.json

@@ -6,6 +6,7 @@ Structure:
 - /api/admin/investor-requests/  → admin CRUD & workflow
 """
 import os
+from mounted_secret import secret
 import uuid
 import logging
 from datetime import datetime, timezone
@@ -80,7 +81,7 @@ app = FastAPI(title="Punto Cero System API", version="1.0.0")
 
 
 # -------------------- Mongo --------------------
-mongo_url = os.environ["MONGO_URL"]
+mongo_url = secret("MONGO_URL")
 mongo_client = AsyncIOMotorClient(mongo_url)
 db = mongo_client[os.environ["DB_NAME"]]
 app.state.mongo_client = mongo_client
@@ -366,7 +367,7 @@ async def ensure_indexes():
 
 async def seed_admin():
     admin_email = os.environ["ADMIN_EMAIL"].lower().strip()
-    admin_password = os.environ["ADMIN_PASSWORD"]
+    admin_password = secret("ADMIN_PASSWORD")
     admin_name = os.environ.get("ADMIN_NAME", "Admin")
 
     existing = await db.users.find_one({"email": admin_email})

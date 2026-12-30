@@ -4,6 +4,7 @@ Token strategy: JWT Bearer (access token only) for admin panel.
 """
 import hashlib
 import os
+from mounted_secret import secret
 from uuid import uuid4
 import jwt
 import bcrypt
@@ -17,7 +18,7 @@ bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def _jwt_secret() -> str:
-    return os.environ["JWT_SECRET"]
+    return secret("JWT_SECRET", 32)
 
 
 def _access_ttl_hours() -> int:
