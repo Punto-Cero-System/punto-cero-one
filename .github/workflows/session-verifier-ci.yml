@@ -55,7 +55,7 @@ jobs:
             if curl --silent --fail http://127.0.0.1:8000/api/health >/dev/null; then
               break
             fi
-            kill -0 "$pid" || exit 1
+            kill -0 "$pid" || { grep -E "^(Traceback|[A-Za-z]+Error:|ERROR:|  File )" /tmp/one-ci.log | sed -E "s/([A-Za-z]+Error:).*/\\1 [details withheld]/" | tail -30; exit 1; }
             sleep 1
           done
           curl --silent --fail http://127.0.0.1:8000/api/health >/dev/null
