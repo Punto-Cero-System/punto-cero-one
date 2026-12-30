@@ -46,6 +46,8 @@ jobs:
       - name: Start isolated backend and test persistent revocation
         shell: bash
         run: |
+          export ADMIN_EMAIL="ci-admin@example.org"
+          export ADMIN_PASSWORD="$(openssl rand -hex 32)"
           export JWT_SECRET="$(openssl rand -hex 32)"
           export ONE_RUNTIME_SESSION_VERIFIER_SECRET="$(openssl rand -hex 32)"
           python -m uvicorn server:app --host 127.0.0.1 --port 8000 > /tmp/one-ci.log 2>&1 &
