@@ -1,0 +1,180 @@
+name: Staging 04C One base comparison
+on:
+  push:
+    branches: [development/render-staging-04c-one-base]
+    paths: ['.github/workflows/render-staging-04c-one-base.yml']
+permissions:
+  contents: read
+concurrency:
+  group: staging-04c-one-base
+  cancel-in-progress: false
+jobs:
+  diagnostic:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - variant: bookworm
+            base: python:3.12-slim-bookworm
+            upgrade: 'no'
+          - variant: trixie-updated
+            base: python:3.12-slim-trixie
+            upgrade: 'yes'
+    name: One ${{ matrix.variant }}
+    env:
+      VARIANT: ${{ matrix.variant }}
+      UPGRADE_OS: ${{ matrix.upgrade }}
+      SOURCE_SHA: '6c580fd2da5187e286783ac30f380aecd4bc4b8b'
+      BASE_REF: ${{ matrix.base }}
+      DOCKERFILE: 'backend/Dockerfile'
+      CONTEXT: 'backend'
+      EXPECTED_USER: 'one'
+    steps:
+      - name: Checkout exact public candidate
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: '6c580fd2da5187e286783ac30f380aecd4bc4b8b'
+          persist-credentials: false
+      - name: Resolve base digest and build diagnostic image (no release)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          docker pull --platform linux/amd64 "$BASE_REF"
+          BASE_DIGEST="$(docker image inspect --format '{{index .RepoDigests 0}}' "$BASE_REF")"
+          [[ "$BASE_DIGEST" =~ @sha256:[0-9a-f]{64}$ ]]
+          echo "VARIANT=$VARIANT SOURCE=$SOURCE_SHA BASE=$BASE_DIGEST UPGRADE_OS=$UPGRADE_OS"
+          export BASE_DIGEST
+          python - <<'PY'
+          import os, pathlib
+          p=pathlib.Path(os.environ['DOCKERFILE'])
+          text=p.read_text()
+          old='FROM python:3.12-slim'
+          assert text.count(old)==1
+          assert text.splitlines()[0]==old
+          replacement='FROM '+os.environ['BASE_DIGEST']
+          if os.environ['UPGRADE_OS']=='yes':
+              replacement += '\nRUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*'
+          p.write_text(text.replace(old,replacement,1))
+          ctx=pathlib.Path(os.environ['CONTEXT'])
+          for relative in ('pcs-ci-sentinel.secret','pcs-ci-nested/pcs-ci-sentinel.secret'):
+              target=ctx/relative
+              target.parent.mkdir(parents=True,exist_ok=True)
+              assert not target.exists()
+              target.write_text('PCS-CI-SYNTHETIC-SENTINEL-DO-NOT-INCLUDE')
+          PY
+          docker build --platform linux/amd64 --no-cache --label "org.opencontainers.image.revision=$SOURCE_SHA" -t pcs-diagnostic:local -f "$DOCKERFILE" "$CONTEXT"
+          docker image inspect --format='IMAGE_ID={{.Id}} USER={{.Config.User}}' pcs-diagnostic:local
+          test "$(docker image inspect --format='{{.Config.User}}' pcs-diagnostic:local)" = "$EXPECTED_USER"
+      - name: Confirm non-root process and mounted-secret group
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint python pcs-diagnostic:local -c 'import os; assert os.geteuid()!=0 and (os.getegid()==1000 or 1000 in os.getgroups()); print("NONROOT_GROUP_PASS")'
+      - name: Check exact Python pins and native runtime compatibility
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint python pcs-diagnostic:local - <<'PY'
+          import importlib, importlib.metadata as md, pathlib, ssl, sqlite3, sys, subprocess
+          from packaging.requirements import Requirement
+          assert sys.version_info[:2]==(3,12)
+          pins=0
+          for line in pathlib.Path('/app/requirements_local.txt').read_text().splitlines():
+              if not line.strip() or line.startswith('#'): continue
+              req=Requirement(line)
+              assert str(req.specifier).startswith('==') and req.specifier.contains(md.version(req.name), prereleases=True), req.name
+              pins+=1
+          for name in ('fastapi','uvicorn','bcrypt','cryptography','numpy','pandas','PIL.Image','grpc','jq','tiktoken','pymongo','motor','pydantic_core','reportlab'):
+              importlib.import_module(name)
+          assert ssl.create_default_context().verify_mode==ssl.CERT_REQUIRED
+          assert sqlite3.connect(':memory:').execute('select 1').fetchone()==(1,)
+          native=0
+          for root in [pathlib.Path(sys.base_prefix)/'lib']:
+              for p in root.rglob('*.so*'):
+                  if not p.is_file(): continue
+                  with p.open('rb') as f:
+                      if f.read(4)!=b'\x7fELF': continue
+                  result=subprocess.run(['ldd',str(p)],capture_output=True,text=True)
+                  assert 'not found' not in (result.stdout+result.stderr), str(p)
+                  native+=1
+          assert native>0
+          print(f'PYTHON_PIN_PASS={pins} NATIVE_LINKS_CHECKED={native} NATIVE_IMPORT_PASS SSL_SQLITE_PASS')
+          PY
+      - name: Search every image layer for synthetic forbidden files
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK="$RUNNER_TEMP/pcs-image-diagnostic"
+          mkdir -m 700 "$WORK"
+          docker image save -o "$WORK/image.tar" pcs-diagnostic:local
+          python - "$WORK/image.tar" <<'PY'
+          import json, sys, tarfile, re
+          marker=b'PCS-CI-SYNTHETIC-SENTINEL-DO-NOT-INCLUDE'
+          with tarfile.open(sys.argv[1],'r:*') as outer:
+              manifest=json.load(outer.extractfile('manifest.json'))
+              assert len(manifest)==1 and manifest[0]['Layers']
+              assert marker not in outer.extractfile(manifest[0]['Config']).read()
+              count=0
+              for filename in manifest[0]['Layers']:
+                  with tarfile.open(fileobj=outer.extractfile(filename),mode='r|*') as layer:
+                      for member in layer:
+                          assert not re.search(r'(?:^|/)pcs-[^/]*\.secret(?:$|/)',member.name), 'Forbidden secret path'
+                          if member.isfile():
+                              f=layer.extractfile(member); tail=b''
+                              while True:
+                                  chunk=f.read(1024*1024)
+                                  if not chunk: break
+                                  assert marker not in tail+chunk, 'Sentinel leaked'
+                                  tail=(tail+chunk)[-(len(marker)-1):]
+                      count+=1
+              print('LAYERS_CHECKED='+str(count)+' SYNTHETIC_SENTINEL_PASS')
+          PY
+      - name: Scan diagnostic image and report public dependency remediation metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK="$RUNNER_TEMP/pcs-image-diagnostic"
+          touch "$WORK/empty.ignore"
+          docker pull aquasec/trivy:0.77.0
+          SCANNER="$(docker image inspect --format '{{index .RepoDigests 0}}' aquasec/trivy:0.77.0)"
+          test "$SCANNER" = 'aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36'
+          [[ "$SCANNER" =~ @sha256:[0-9a-f]{64}$ ]]
+          echo "SCANNER=$SCANNER"
+          docker run --rm -v "$WORK:/work:ro" "$SCANNER" image --input /work/image.tar --scanners vuln,secret --list-all-pkgs --ignorefile /work/empty.ignore --format json > "$WORK/scan.json"
+          docker run --rm -v "$WORK:/work:ro" "$SCANNER" image --input /work/image.tar --format cyclonedx > "$WORK/sbom.json"
+          IMAGE_ID="$(docker image inspect --format '{{.Id}}' pcs-diagnostic:local)"
+          python - "$WORK" "$IMAGE_ID" <<'PY'
+          import json, pathlib, sys, collections
+          root=pathlib.Path(sys.argv[1])
+          scan=json.loads((root/'scan.json').read_text())
+          assert scan.get('Metadata',{}).get('ImageID')==sys.argv[2], 'Scanner image ID mismatch'
+          results=scan.get('Results') or []
+          packages=sum(len(x.get('Packages') or []) for x in results)
+          assert packages>0, 'No package inventory'
+          assert any(r.get('Class')=='os-pkgs' and r.get('Packages') for r in results), 'Missing OS inventory'
+          assert any(r.get('Type')=='python-pkg' and r.get('Packages') for r in results), 'Missing Python inventory'
+          counts=collections.Counter(v.get('Severity','UNKNOWN') for r in results for v in (r.get('Vulnerabilities') or []))
+          secrets=sum(len(x.get('Secrets') or []) for x in results)
+          components=len(json.loads((root/'sbom.json').read_text()).get('components') or [])
+          assert components>0, 'No SBOM components'
+          print('PACKAGES='+str(packages)+' SBOM_COMPONENTS='+str(components)+' VULNERABILITIES='+str(dict(counts))+' SECRET_FINDINGS='+str(secrets))
+          for result in results:
+              for item in result.get('Vulnerabilities') or []:
+                  if item.get('Severity','UNKNOWN') not in ('LOW','MEDIUM'):
+                      fields={k: str(item.get(k) or '')[:180] for k in ('VulnerabilityID','PkgName','InstalledVersion','FixedVersion','Severity','Status')}
+                      fields['Type']=str(result.get('Type') or '')[:80]
+                      print('REMEDIATION '+json.dumps(fields,ensure_ascii=True))
+          print('RELEASE=HOLD Full application tests and approved digest review required')
+          assert not secrets and not any(n for k,n in counts.items() if k not in ('LOW','MEDIUM')), 'Blocking security findings'
+          PY
+      - name: Discard diagnostic files
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$RUNNER_TEMP/pcs-image-diagnostic"
+          docker image rm pcs-diagnostic:local || true
