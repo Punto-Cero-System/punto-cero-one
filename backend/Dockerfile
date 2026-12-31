@@ -7,5 +7,6 @@ COPY --chown=one:one *.py ./
 COPY --chown=one:one routes ./routes
 COPY --chown=one:one services ./services
 COPY --chown=one:one data ./data
+RUN (getent group 1000 >/dev/null || groupadd --gid 1000 render-secrets) && usermod -aG 1000 one
 USER one
 CMD ["python","-m","uvicorn","server:app","--host","0.0.0.0","--port","8443","--ssl-certfile","/run/one-tls/server.crt","--ssl-keyfile","/run/one-tls/server.key","--no-proxy-headers","--timeout-keep-alive","1","--timeout-graceful-shutdown","35"]
