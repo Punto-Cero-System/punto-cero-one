@@ -110,9 +110,9 @@ def _normalize(doc: Dict[str, Any]) -> Dict[str, Any]:
         return d
     panels = doc.get("panels") or {}
     d["panels"] = {
-        "left": panels.get("left") or d["panels"]["left"],
-        "center": panels.get("center") or d["panels"]["center"],
-        "right": panels.get("right") or d["panels"]["right"],
+        "left": panels["left"] if isinstance(panels.get("left"), list) else d["panels"]["left"],
+        "center": panels["center"] if isinstance(panels.get("center"), list) else d["panels"]["center"],
+        "right": panels["right"] if isinstance(panels.get("right"), list) else d["panels"]["right"],
     }
     d["widgets"] = doc.get("widgets") or {}
     d["theme"] = doc.get("theme") or "auto"
