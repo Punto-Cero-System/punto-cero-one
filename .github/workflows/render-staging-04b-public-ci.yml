@@ -86,7 +86,7 @@ jobs:
                       count+=1
               print('LAYERS_CHECKED='+str(count)+' SYNTHETIC_SENTINEL_PASS')
           PY
-      - name: Scan diagnostic image and summarize findings only
+      - name: Scan diagnostic image and report public dependency remediation metadata
         shell: bash
         run: |
           set -euo pipefail
@@ -112,6 +112,12 @@ jobs:
           components=len(json.loads((root/'sbom.json').read_text()).get('components') or [])
           assert components>0, 'No SBOM components'
           print('PACKAGES='+str(packages)+' SBOM_COMPONENTS='+str(components)+' VULNERABILITIES='+str(dict(counts))+' SECRET_FINDINGS='+str(secrets))
+          for result in results:
+              for item in result.get('Vulnerabilities') or []:
+                  if item.get('Severity','UNKNOWN') not in ('LOW','MEDIUM'):
+                      fields={k: str(item.get(k) or '')[:180] for k in ('VulnerabilityID','PkgName','InstalledVersion','FixedVersion','Severity','Status')}
+                      fields['Type']=str(result.get('Type') or '')[:80]
+                      print('REMEDIATION '+json.dumps(fields,ensure_ascii=True))
           print('RELEASE=HOLD Native inventory and approved digest review required')
           assert not secrets and not any(n for k,n in counts.items() if k not in ('LOW','MEDIUM')), 'Blocking security findings'
           PY
