@@ -4,3 +4,7 @@
 !routes/**/*.py
 !services/**/*.py
 !data/countries_sources.json
+
+# Render injects runtime secret files into the build context as well.
+pcs-*.secret
+**/pcs-*.secret
