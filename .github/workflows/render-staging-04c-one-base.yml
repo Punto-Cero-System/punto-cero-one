@@ -40,6 +40,7 @@ jobs:
           ref: '6c580fd2da5187e286783ac30f380aecd4bc4b8b'
           persist-credentials: false
       - name: Resolve base digest and build diagnostic image (no release)
+        id: build
         shell: bash
         run: |
           set -euo pipefail
@@ -93,19 +94,25 @@ jobs:
               importlib.import_module(name)
           assert ssl.create_default_context().verify_mode==ssl.CERT_REQUIRED
           assert sqlite3.connect(':memory:').execute('select 1').fetchone()==(1,)
+          print(f'PYTHON_PIN_PASS={pins} NATIVE_IMPORT_PASS SSL_SQLITE_PASS')
           native=0
+          missing=[]
           for root in [pathlib.Path(sys.base_prefix)/'lib']:
               for p in root.rglob('*.so*'):
                   if not p.is_file(): continue
                   with p.open('rb') as f:
                       if f.read(4)!=b'\x7fELF': continue
                   result=subprocess.run(['ldd',str(p)],capture_output=True,text=True)
-                  assert 'not found' not in (result.stdout+result.stderr), str(p)
+                  absent=[x.strip() for x in (result.stdout+result.stderr).splitlines() if 'not found' in x]
+                  if absent: missing.append((str(p),absent))
                   native+=1
           assert native>0
-          print(f'PYTHON_PIN_PASS={pins} NATIVE_LINKS_CHECKED={native} NATIVE_IMPORT_PASS SSL_SQLITE_PASS')
+          print(f'NATIVE_LINKS_CHECKED={native} NATIVE_MISSING_FILES={len(missing)}')
+          for p,absent in missing: print('NATIVE_MISSING '+p+' '+str(absent))
+          assert not missing, 'Unresolved native dependencies; not waived'
           PY
       - name: Search every image layer for synthetic forbidden files
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -135,6 +142,7 @@ jobs:
               print('LAYERS_CHECKED='+str(count)+' SYNTHETIC_SENTINEL_PASS')
           PY
       - name: Scan diagnostic image and report public dependency remediation metadata
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
