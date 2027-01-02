@@ -2,7 +2,7 @@ name: Closure 04 final application image diagnostics
 on:
   push:
     branches: [development/pcs-production-closure-04]
-    paths: ['.github/workflows/closure-04-final-image.yml']
+    paths: ['.github/workflows/closure-04-final-image.yml', 'backend/**']
 permissions:
   contents: read
 jobs:
