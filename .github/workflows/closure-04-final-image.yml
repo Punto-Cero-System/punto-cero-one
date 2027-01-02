@@ -68,7 +68,9 @@ jobs:
           docker build --pull --no-cache --platform linux/amd64 --label "org.opencontainers.image.revision=$GITHUB_SHA" --tag pcs-app:local --file "$work/src/$DOCKERFILE" "$work/src/$BUILD_CONTEXT"
           docker image inspect --format 'IMAGE_CONFIG={{.Id}} USER={{.Config.User}} ARCH={{.Architecture}}' pcs-app:local
           test "$(docker image inspect --format '{{.Config.User}}' pcs-app:local)" = "$EXPECTED_USER"
-          docker image save -o "$work/image.tar" pcs-app:local
+          image_id="$(docker image inspect --format '{{.Id}}' pcs-app:local)"
+          printf '%s\n' "$image_id" > "$work/engine-image-id"
+          docker image save -o "$work/image.tar" "$image_id"
           sha256sum "$work/image.tar" > "$work/archive.sha256"
           echo "ARCHIVE_SHA256=$(cut -d' ' -f1 "$work/archive.sha256")"
       - name: Verify exact archive layers and synthetic secret exclusion
@@ -84,9 +86,19 @@ jobs:
           with tarfile.open(w/"image.tar","r:*") as ar:
               manifest=json.load(ar.extractfile("manifest.json")); assert len(manifest)==1
               item=manifest[0]; config=ar.extractfile(item["Config"]).read()
-              expected=subprocess.check_output(["docker","image","inspect","--format","{{.Id}}","pcs-app:local"],text=True).strip()
-              assert expected=="sha256:"+hashlib.sha256(config).hexdigest()
+              engine_id=(w/"engine-image-id").read_text().strip()
+              engine=json.loads(subprocess.check_output(["docker","image","inspect",engine_id],text=True))[0]
+              expected="sha256:"+hashlib.sha256(config).hexdigest()
               parsed=json.loads(config)
+              # Engine ID may identify an OCI manifest rather than its image config.
+              # Tie the saved archive to the immutable engine reference and rootfs.
+              assert engine["Id"]==engine_id, "engine reference drift"
+              assert engine["RootFS"]["Layers"]==parsed["rootfs"]["diff_ids"], "archive rootfs drift"
+              assert parsed["config"].get("Labels",{}).get("org.opencontainers.image.revision")==os.environ["GITHUB_SHA"], "archive source label mismatch"
+              assert engine["Config"].get("Labels",{}).get("org.opencontainers.image.revision")==os.environ["GITHUB_SHA"], "engine source label mismatch"
+              assert engine["Config"]["User"]==parsed["config"]["User"], "archive USER drift"
+              (w/"archive-config-id").write_text(expected)
+              print("ENGINE_ID",engine_id,"ARCHIVE_CONFIG_ID",expected)
               assert parsed["architecture"]=="amd64" and parsed["os"]=="linux"
               assert parsed["config"]["User"]==os.environ["EXPECTED_USER"] and marker not in config
               assert len(item["Layers"])==len(parsed["rootfs"]["diff_ids"]) and item["Layers"]
@@ -118,6 +130,7 @@ jobs:
           set -euo pipefail
           work="$RUNNER_TEMP/pcs-app"
           sha256sum --check "$work/archive.sha256"
+          test -s "$work/archive-config-id" || { echo "HOLD archive provenance not verified"; exit 1; }
           docker pull "$SCANNER"
           docker run --rm -v "$work/image.tar:/input/image.tar:ro" -v "$work:/output" "$SCANNER" image --input /input/image.tar --scanners vuln,secret --list-all-pkgs --severity HIGH,CRITICAL --format json --output /output/scan.json
           docker run --rm -v "$work/image.tar:/input/image.tar:ro" -v "$work:/output" "$SCANNER" image --input /input/image.tar --format cyclonedx --output /output/sbom.json
@@ -126,8 +139,9 @@ jobs:
           import collections,hashlib,json,pathlib,subprocess,sys
           w=pathlib.Path(sys.argv[1]); report=json.loads((w/"scan.json").read_text()); sbom=json.loads((w/"sbom.json").read_text())
           assert report.get("ArtifactName")=="/input/image.tar","scan archive identity mismatch"
-          expected=subprocess.check_output(["docker","image","inspect","--format","{{.Id}}","pcs-app:local"],text=True).strip()
+          expected=(w/"archive-config-id").read_text().strip()
           observed=report.get("Metadata",{}).get("ImageID")
+          print("SCANNER_CONFIG_ID",observed,"ARCHIVE_CONFIG_ID",expected)
           assert not observed or observed==expected,"scanner config identity mismatch"
           entries=report.get("Results") or []
           counts=collections.Counter(v.get("Severity","UNKNOWN") for e in entries for v in e.get("Vulnerabilities") or [])
