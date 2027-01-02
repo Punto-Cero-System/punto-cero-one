@@ -1,0 +1,153 @@
+name: Closure 04 final application image diagnostics
+on:
+  push:
+    branches: [development/pcs-production-closure-04]
+    paths: ['.github/workflows/closure-04-final-image.yml']
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    name: one isolated final image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOCKERFILE: backend/Dockerfile
+      BUILD_CONTEXT: 'backend'
+      EXPECTED_USER: 'one'
+      NESTED_SENTINEL_DIR: backend/routes
+      SCANNER: aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Resolve pinned bases and build from exact Git archive
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/pcs-app"
+          mkdir -m 700 "$work"
+          mkdir "$work/src"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git archive "$GITHUB_SHA" | tar -x -C "$work/src"
+          echo "SOURCE_COMMIT=$GITHUB_SHA"
+          echo "SOURCE_DOCKERFILE_BLOB=$(git hash-object "$DOCKERFILE")"
+          echo "SOURCE_IGNORE_BLOB=$(git hash-object "$BUILD_CONTEXT/.dockerignore")"
+          python - "$work" <<'PY'
+          import os,pathlib,re,secrets,subprocess,sys
+          w=pathlib.Path(sys.argv[1]); root=w/"src"
+          df=root/os.environ["DOCKERFILE"]; context=root/os.environ["BUILD_CONTEXT"]
+          lines=df.read_text().splitlines(keepends=True)
+          assert (context/".dockerignore").read_text().splitlines()[-2:]==["pcs-*.secret","**/pcs-*.secret"],"terminal secret exclusions missing"
+          aliases=set(); output=[]; pinned={}
+          for line in lines:
+              if line.lstrip().upper().startswith("FROM "):
+                  m=re.fullmatch(r"FROM\s+(\S+)(?:\s+AS\s+(\S+))?\s*",line.strip(),re.I)
+                  assert m, "unsupported FROM syntax"
+                  ref,alias=m.groups()
+                  if ref.lower() not in aliases and ref!="scratch":
+                      if ref not in pinned:
+                          subprocess.run(["docker","pull","--platform","linux/amd64",ref],check=True)
+                          digest=subprocess.check_output(["docker","image","inspect","--format","{{index .RepoDigests 0}}",ref],text=True).strip()
+                          assert re.fullmatch(r"[^@]+@sha256:[0-9a-f]{64}",digest)
+                          if "@" in ref: assert ref.split("@")[-1]==digest.split("@")[-1],"pinned base drift"
+                          pinned[ref]=digest
+                          print("BASE_RESOLVED",ref,digest,flush=True)
+                      line=line.replace(ref,pinned[ref],1)
+                  if alias: aliases.add(alias.lower())
+              output.append(line)
+          assert pinned, "no external base inputs"
+          df.write_text("".join(output))
+          marker=secrets.token_hex(32).encode()
+          (w/"marker").write_bytes(marker)
+          for folder in (context,root/os.environ["NESTED_SENTINEL_DIR"]):
+              markerpath=folder/"pcs-closure04-ci-sentinel.secret"
+              assert not markerpath.exists(),"sentinel collision"
+              markerpath.write_bytes(marker)
+          PY
+          docker build --pull --no-cache --platform linux/amd64 --label "org.opencontainers.image.revision=$GITHUB_SHA" --tag pcs-app:local --file "$work/src/$DOCKERFILE" "$work/src/$BUILD_CONTEXT"
+          docker image inspect --format 'IMAGE_CONFIG={{.Id}} USER={{.Config.User}} ARCH={{.Architecture}}' pcs-app:local
+          test "$(docker image inspect --format '{{.Config.User}}' pcs-app:local)" = "$EXPECTED_USER"
+          docker image save -o "$work/image.tar" pcs-app:local
+          sha256sum "$work/image.tar" > "$work/archive.sha256"
+          echo "ARCHIVE_SHA256=$(cut -d' ' -f1 "$work/archive.sha256")"
+      - name: Verify exact archive layers and synthetic secret exclusion
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/pcs-app"
+          sha256sum --check "$work/archive.sha256"
+          python - "$work" <<'PY'
+          import hashlib,json,os,pathlib,re,subprocess,sys,tarfile
+          w=pathlib.Path(sys.argv[1]); marker=(w/"marker").read_bytes()
+          with tarfile.open(w/"image.tar","r:*") as ar:
+              manifest=json.load(ar.extractfile("manifest.json")); assert len(manifest)==1
+              item=manifest[0]; config=ar.extractfile(item["Config"]).read()
+              expected=subprocess.check_output(["docker","image","inspect","--format","{{.Id}}","pcs-app:local"],text=True).strip()
+              assert expected=="sha256:"+hashlib.sha256(config).hexdigest()
+              parsed=json.loads(config)
+              assert parsed["architecture"]=="amd64" and parsed["os"]=="linux"
+              assert parsed["config"]["User"]==os.environ["EXPECTED_USER"] and marker not in config
+              assert len(item["Layers"])==len(parsed["rootfs"]["diff_ids"]) and item["Layers"]
+              files=0
+              for layer in item["Layers"]:
+                  with tarfile.open(fileobj=ar.extractfile(layer),mode="r|*") as data:
+                      for member in data:
+                          assert not re.search(r"(?:^|/)pcs-[^/]*\.secret(?:$|/)",member.name),"secret filename in layer"
+                          assert marker not in member.name.encode(),"synthetic marker in path"
+                          if member.isfile():
+                              files+=1
+                              reader=data.extractfile(member); tail=b""
+                              while chunk:=reader.read(1024*1024):
+                                  assert marker not in tail+chunk,"synthetic sentinel in layer"
+                                  tail=(tail+chunk)[-len(marker):]
+              print("LAYER_SECRET_EXCLUSION_PASS","layers",len(item["Layers"]),"files",files,"image",expected)
+          PY
+      - name: Probe nonroot native executable with no network
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint python pcs-app:local -c 'import os,uvicorn,pymongo,cryptography; assert os.getuid()!=0 and 1000 in os.getgroups(); print("PYTHON_NATIVE_IMPORT_PASS")'
+          echo NONROOT_NATIVE_PROBE_PASS
+      - name: Verify image archive scan and SBOM inventory; keep strict HOLD
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/pcs-app"
+          sha256sum --check "$work/archive.sha256"
+          docker pull "$SCANNER"
+          docker run --rm -v "$work/image.tar:/input/image.tar:ro" -v "$work:/output" "$SCANNER" image --input /input/image.tar --scanners vuln,secret --list-all-pkgs --severity HIGH,CRITICAL --format json --output /output/scan.json
+          docker run --rm -v "$work/image.tar:/input/image.tar:ro" -v "$work:/output" "$SCANNER" image --input /input/image.tar --format cyclonedx --output /output/sbom.json
+          sha256sum --check "$work/archive.sha256"
+          python - "$work" <<'PY'
+          import collections,hashlib,json,pathlib,subprocess,sys
+          w=pathlib.Path(sys.argv[1]); report=json.loads((w/"scan.json").read_text()); sbom=json.loads((w/"sbom.json").read_text())
+          assert report.get("ArtifactName")=="/input/image.tar","scan archive identity mismatch"
+          expected=subprocess.check_output(["docker","image","inspect","--format","{{.Id}}","pcs-app:local"],text=True).strip()
+          observed=report.get("Metadata",{}).get("ImageID")
+          assert not observed or observed==expected,"scanner config identity mismatch"
+          entries=report.get("Results") or []
+          counts=collections.Counter(v.get("Severity","UNKNOWN") for e in entries for v in e.get("Vulnerabilities") or [])
+          secrets=sum(len(e.get("Secrets") or []) for e in entries)
+          packages=sum(len(e.get("Packages") or []) for e in entries)
+          os_packages=sum(len(e.get("Packages") or []) for e in entries if e.get("Class")=="os-pkgs")
+          components=len(sbom.get("components") or [])
+          print("SCAN_COUNTS",dict(counts),"SECRET_FINDINGS",secrets,"PACKAGES",packages,"OS_PACKAGES",os_packages,"SBOM_COMPONENTS",components)
+          print("SBOM_SHA256",hashlib.sha256((w/"sbom.json").read_bytes()).hexdigest())
+          for e in entries:
+              for v in e.get("Vulnerabilities") or []:
+                  if v.get("Severity")=="CRITICAL":
+                      print("CRITICAL_PATCH_STATUS",v.get("VulnerabilityID"),v.get("PkgName"),v.get("InstalledVersion"),v.get("FixedVersion") or "not-listed","target",e.get("Target"))
+          assert not counts and not secrets,"HOLD unresolved security findings"
+          assert entries and packages and components,"HOLD missing package/SBOM inventory"
+          assert os_packages,"HOLD native component ownership/inventory not demonstrated by scanner"
+          print("SCAN_SCREEN_PASS: diagnostic only; native review and release digest still not approved")
+          PY
+      - name: Destroy local build and scan outputs
+        if: always()
+        run: |
+          docker image rm pcs-app:local || true
+          rm -rf "$RUNNER_TEMP/pcs-app"
