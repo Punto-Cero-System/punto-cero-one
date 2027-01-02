@@ -77,7 +77,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
-      - run: npm run build
+      # Use the packageManager and frozen yarn.lock declared by this application.
+      # React peer-version debt remains a separate release risk.
+      - run: corepack enable
+      - run: yarn --version
+      - run: yarn install --frozen-lockfile --non-interactive
+      - run: yarn build

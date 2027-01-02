@@ -127,7 +127,11 @@ def test_runtime_verifier_observes_persistent_logout(api_client, base_url, legal
     import os
     from auth import access_token_fingerprint
 
-    credential = os.environ["ONE_RUNTIME_SESSION_VERIFIER_SECRET"]
+    from pathlib import Path
+
+    secret_file = os.environ.get("ONE_RUNTIME_SESSION_VERIFIER_SECRET_FILE")
+    credential = (Path(secret_file).read_text().strip() if secret_file
+                  else os.environ["ONE_RUNTIME_SESSION_VERIFIER_SECRET"])
     assert len(credential) >= 32
     headers = authenticate(api_client, base_url, legal_accounts[0])
     endpoint = f"{base_url}/api/auth/internal/session/verify"
